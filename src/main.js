@@ -106,7 +106,7 @@ addEventListener('hashchange', () => {
     ui.draft = null;
   }
   lastHash = location.hash;
-  ui.modal = null; ui.bellOpen = false; render();
+  ui.modal = null; ui.bellOpen = false; ui.meOpen = false; render();
 autoSnapshot().catch(() => {}); // the prototype's stand-in for the nightly backup
 });
 addEventListener('beforeunload', (e) => { if (ui.draft?.dirty) { e.preventDefault(); e.returnValue = ''; } });
@@ -117,14 +117,14 @@ document.addEventListener('click', (e) => {
   if (el) {
     const fn = actions[el.dataset.action];
     if (fn) fn(el.dataset, e, el);
-  } else if (ui.bellOpen && !e.target.closest('.bell-wrap')) {
-    ui.bellOpen = false;
+  } else if ((ui.bellOpen && !e.target.closest('.bell-wrap')) || (ui.meOpen && !e.target.closest('.me-wrap'))) {
+    ui.bellOpen = false; ui.meOpen = false;
     render();
   }
 });
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && ui.modal) actions['modal.close']();
-  else if (e.key === 'Escape' && ui.bellOpen) { ui.bellOpen = false; render(); }
+  else if (e.key === 'Escape' && (ui.bellOpen || ui.meOpen)) { ui.bellOpen = false; ui.meOpen = false; render(); }
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[role=button][data-action]')) {
     e.preventDefault();
     actions[e.target.dataset.action]?.(e.target.dataset, e, e.target);

@@ -33,7 +33,7 @@ export function shell({ state, me, route, body, extras }) {
         <button class="icon-btn bell" data-action="bell.toggle" aria-label="Notifications" aria-expanded="${ui.bellOpen}">${icon('mail', 20)}${unread ? `<span class="badge">${unread}</span>` : ''}</button>
         ${ui.bellOpen ? bellPanel(mine, state, me) : ''}
       </div>
-      <div class="me">${avatar(me, 30)}<div class="me-text"><b>${esc(me.name.split(' ')[0])}</b><span>${esc(me.roleType)} · ${esc(me.permission)}</span></div>
+      <div class="me"><div class="me-wrap"><button class="me-btn" data-action="me.toggle" aria-label="Account menu" aria-expanded="${ui.meOpen}" aria-haspopup="true">${avatar(me, 30)}</button>${ui.meOpen ? mePanel(me) : ''}</div><div class="me-text"><b>${esc(me.name.split(' ')[0])}</b><span>${esc(me.roleType)} · ${esc(me.permission)}</span></div>
         <button class="btn btn-ghost small-btn" data-action="signout">Sign out</button></div>
     </div>
   </header>
@@ -48,6 +48,14 @@ function emailNote(me, n) {
   const prefs = prefsOf(me), plan = emailPlan(prefs, n.type);
   if (plan === 'none') return '';
   return plan === 'now' ? ' · emailed' : ` · in your ${clock(prefs.dailyTime)} recap`;
+}
+
+function mePanel(me) {
+  return `
+  <div class="me-panel" role="menu" aria-label="Account">
+    <div class="mp-who">${avatar(me, 40)}<div><b>${esc(me.name)}</b><span>${esc(me.email)}</span><span>${esc(me.roleType)} · ${esc(me.permission)}</span></div></div>
+    <button class="btn btn-ghost" role="menuitem" data-action="signout">Sign out</button>
+  </div>`;
 }
 
 function bellPanel(mine, state, me) {
@@ -110,7 +118,8 @@ function emailPrefsDialog(me) {
 }
 
 Object.assign(actions, {
-  'bell.toggle': () => { ui.bellOpen = !ui.bellOpen; rerender(); },
+  'bell.toggle': () => { ui.bellOpen = !ui.bellOpen; ui.meOpen = false; rerender(); },
+  'me.toggle': () => { ui.meOpen = !ui.meOpen; ui.bellOpen = false; rerender(); },
   'bell.readall': async () => {
     const me = currentUser();
     try { await markRead(data.getState().notifications.filter((n) => n.userId === me.id && !n.read).map((n) => n.id)); }
@@ -127,7 +136,7 @@ Object.assign(actions, {
   'email.prefs': () => { ui.bellOpen = false; ui.emailStatus = ''; ui.modal = { type: 'emailprefs' }; rerender(); },
   'email.preview': () => { ui.bellOpen = false; ui.modal = { type: 'email' }; rerender(); },
   'sound.toggle': () => { ui.sound = !ui.sound; localStorage.setItem('dart-sound', ui.sound ? 'on' : 'off'); rerender(); },
-  signout: () => { session.signOut(); ui.modal = null; ui.bellOpen = false; location.hash = ''; rerender(); },
+  signout: () => { session.signOut(); ui.modal = null; ui.bellOpen = false; ui.meOpen = false; location.hash = ''; rerender(); },
 });
 
 import { changes } from '../ui.js';

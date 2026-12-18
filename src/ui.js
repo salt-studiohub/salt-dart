@@ -15,6 +15,7 @@ export const changes = {};
 export const ui = {
   modal: null, // { type: 'task', id } | { type: 'deactivate', id } | { type: 'email', id } ...
   bellOpen: false,
+  meOpen: false, // the account menu (avatar), which is how phones sign out
   closers: [], // functions run (and awaited) before a dialog closes, e.g. to flush an autosave
   quiet: false, // true while an autosave writes: the screen is not redrawn under the person typing
   themeOpen: false,
