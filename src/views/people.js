@@ -13,7 +13,6 @@ const PERMS = { admin: 'Admin', pm: 'PM', member: 'Member' };
 
 export function peopleView({ state, me }) {
   const online = new Set([...(state.onlineIds || []), me.id]); // you are online by definition
-  const onlineNow = state.users.filter((u) => u.active && online.has(u.id));
   const open = (id) => state.tasks.filter((t) => isLive(t) && t.assigneeId === id && !isFinished(t)).length;
   const team = state.users.filter((u) => u.active && u.id !== me.id);
   const row = (u) => {
@@ -21,8 +20,8 @@ export function peopleView({ state, me }) {
     const unread = unreadFrom(state.messages, me.id, u.id).length;
     return `
     <li class="person ${unread ? 'has-unread' : ''}">
-      <span class="pres ${online.has(u.id) ? 'on' : ''}" ${online.has(u.id) ? 'title="Online now"' : ''}>${avatar(u, 38)}</span>
-      <div class="pmain"><span class="pname">${esc(u.name)} ${roleChip(u.roleType)}</span>
+      ${avatar(u, 38)}
+      <div class="pmain"><span class="pname">${esc(u.name)}${online.has(u.id) ? '<span class="dot-on" title="Online now"></span>' : ''} ${roleChip(u.roleType)}</span>
         <span class="psub">${last ? `${last.fromId === me.id ? 'You: ' : ''}${esc(last.text)}` : `${esc(ROLES[u.roleType]?.label || u.roleType)} · ${open(u.id) || 'no'} open ${open(u.id) === 1 ? 'task' : 'tasks'}`}</span></div>
       ${last ? `<span class="muted small ptime">${timeAgo(last.createdAt)}</span>` : ''}
       <button class="btn ${unread ? 'btn-primary' : ''} small-btn" data-action="chat.open" data-id="${u.id}">${icon('chat', 14)} ${unread ? `${unread} new` : 'Message'}</button>
@@ -47,8 +46,6 @@ export function peopleView({ state, me }) {
     <header class="page-head"><div><h1>People</h1>
       <p class="lead">Your team. Say thanks, cheer someone on, or nudge a hand-off.</p></div>
       <button class="btn btn-primary" data-action="group.new">${icon('plus', 16)} New group</button></header>
-    <h2 class="sect">Online now <span class="muted small">${onlineNow.length}</span></h2>
-    <ul class="online-now card">${onlineNow.map((u) => `<li class="chip-online"><span class="pres on">${avatar(u, 26)}</span><b>${esc(u.name.split(' ')[0])}</b>${u.id === me.id ? ' <span class="muted small">(you)</span>' : ''}</li>`).join('')}</ul>
     ${myGroups.length ? `<h2 class="sect">Groups</h2><ul class="people card">${myGroups.map(groupRow).join('')}</ul><h2 class="sect">Everyone</h2>` : ''}
     <ul class="people card">${team.map(row).join('')}</ul>
     ${myGroups.length ? '' : '<p class="muted small groups-hint">Tip: <b>New group</b> starts a chat with several people at once.</p>'}
