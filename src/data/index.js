@@ -2,5 +2,6 @@
 import { createMemoryAdapter } from './adapters/memory.js';
 import { createFirebaseAdapter } from './adapters/firebase.js';
 
-const choice = import.meta.env?.VITE_DATA_ADAPTER || 'memory';
-export const data = choice === 'firebase' ? createFirebaseAdapter() : createMemoryAdapter();
+// Firebase by default. Set VITE_DATA_ADAPTER=memory (e.g. in .env.local) to run the offline demo with no accounts.
+const choice = import.meta.env?.VITE_DATA_ADAPTER || 'firebase';
+export const data = choice === 'memory' ? createMemoryAdapter() : createFirebaseAdapter();

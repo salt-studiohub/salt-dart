@@ -54,6 +54,7 @@ function render() {
   const state = data.getState();
   setRoles(state.settings.roles); // roles are data: admins can add their own
   const me = currentUser();
+  if (state.auth?.pending) { app.className = ''; app.innerHTML = '<main class="signin"><div class="signin-card"><p class="muted" role="status">Loading…</p></div></main>'; return; }
   if (!me) {
     app.className = lastRouteKey === 'signin' ? '' : 'reveal';
     lastRouteKey = 'signin';
