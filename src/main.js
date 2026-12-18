@@ -39,7 +39,7 @@ const MANAGER_ONLY = new Set(['portfolio']);
 
 function parseRoute(me) {
   const [name, id] = location.hash.replace(/^#\/?/, '').split('/');
-  if (!name || !ROUTES[name]) return { name: can.manage(me) ? 'portfolio' : 'my-work' };
+  if (!name || !ROUTES[name]) return { name: 'my-work' }; // everyone lands on My Work, managers included
   if (ADMIN_ONLY.has(name) && !can.admin(me)) return { name: 'my-work' };
   if (MANAGER_ONLY.has(name) && !can.manage(me)) return { name: 'my-work' };
   return { name, id };
