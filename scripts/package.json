@@ -1,0 +1,10 @@
+{
+  "name": "dart-scripts",
+  "private": true,
+  "type": "module",
+  "description": "Server-side helpers run by GitHub Actions or an admin. Kept separate from the app so the app stays light.",
+  "dependencies": {
+    "firebase-admin": "^12.0.0",
+    "nodemailer": "^6.9.0"
+  }
+}

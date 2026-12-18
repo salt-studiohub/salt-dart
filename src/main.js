@@ -1,0 +1,128 @@
+import { autoSnapshot } from './services.js';
+import './styles/app.css';
+import { applyTheme } from './theme.js';
+applyTheme();
+import { data } from './data/index.js';
+import { actions, can, changes, inputs, setRender, ui } from './ui.js';
+import { currentUser } from './session.js';
+import { setRoles } from './domain/templates.js';
+import { shell, emailModal } from './components/shell.js';
+import { taskDrawer } from './components/taskDrawer.js';
+import { signInView } from './views/signIn.js';
+import { myWorkView } from './views/myWork.js';
+import { projectsView, projectView } from './views/projects.js';
+import { newProjectView, mountNewProject } from './views/newProject.js';
+import { portfolioView } from './views/portfolio.js';
+import { templatesView } from './views/templates.js';
+import { templateEditorView } from './views/templateEditor.js';
+import { peopleView, peopleModal } from './views/people.js';
+import { addDialog, teamModal } from './views/projects.js';
+import { adminView } from './views/admin.js';
+
+const ROUTES = {
+  'my-work': myWorkView,
+  tasks: myWorkView, // old link: standalone tasks now live in My Work
+  projects: projectsView,
+  project: projectView,
+  'new-project': newProjectView,
+  portfolio: portfolioView,
+  templates: templatesView,
+  workflow: templateEditorView,
+  module: templateEditorView,
+  task: templateEditorView,
+  template: templateEditorView,
+  people: peopleView,
+  admin: adminView,
+};
+const ADMIN_ONLY = new Set(['admin']);
+const MANAGER_ONLY = new Set(['portfolio']);
+
+function parseRoute(me) {
+  const [name, id] = location.hash.replace(/^#\/?/, '').split('/');
+  if (!name || !ROUTES[name]) return { name: can.manage(me) ? 'portfolio' : 'my-work' };
+  if (ADMIN_ONLY.has(name) && !can.admin(me)) return { name: 'my-work' };
+  if (MANAGER_ONLY.has(name) && !can.manage(me)) return { name: 'my-work' };
+  return { name, id };
+}
+
+const app = document.getElementById('app');
+let lastRouteKey = null;
+
+function render() {
+  if (ui.quiet) return; // an autosave is writing: don't redraw under the person who is typing
+  const scroll = window.scrollY;
+  const state = data.getState();
+  setRoles(state.settings.roles); // roles are data: admins can add their own
+  const me = currentUser();
+  if (!me) {
+    app.className = lastRouteKey === 'signin' ? '' : 'reveal';
+    lastRouteKey = 'signin';
+    app.innerHTML = signInView(state);
+    return;
+  }
+  const route = parseRoute(me);
+  // Play the staggered entrance only when the screen changes, not on every data update.
+  const key = `${route.name}/${route.id || ''}`;
+  app.className = key !== lastRouteKey ? 'reveal' : '';
+  lastRouteKey = key;
+
+  const body = ROUTES[route.name]({ state, me, route });
+  app.innerHTML = shell({
+    state, me, route, body,
+    extras: taskDrawer(state, me) + peopleModal(state) + teamModal(state) + addDialog(state) + emailModal(state, me),
+  });
+  if (route.name === 'new-project') mountNewProject(app);
+  window.scrollTo(0, key === lastRouteKey && app.className === '' ? scroll : 0);
+}
+
+setRender(render);
+data.subscribe(render);
+// Template editors keep a draft until Save. Leaving with unsaved changes asks first.
+let lastHash = location.hash;
+let reverting = false;
+const inDraft = () => ui.draft && location.hash.startsWith(`#/${ui.draft.root}/${ui.draft.id}`);
+addEventListener('hashchange', () => {
+  if (reverting) { reverting = false; return; }
+  if (ui.draft && !inDraft()) {
+    if (ui.draft.dirty && !confirm('You have unsaved changes to this template. Leave without saving?')) {
+      reverting = true; location.hash = lastHash; return;
+    }
+    ui.draft = null;
+  }
+  lastHash = location.hash;
+  ui.modal = null; ui.bellOpen = false; render();
+autoSnapshot().catch(() => {}); // the prototype's stand-in for the nightly backup
+});
+addEventListener('beforeunload', (e) => { if (ui.draft?.dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+// One listener for every click: elements declare what they do with data-action.
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-action]');
+  if (el) {
+    const fn = actions[el.dataset.action];
+    if (fn) fn(el.dataset, e, el);
+  } else if (ui.bellOpen && !e.target.closest('.bell-wrap')) {
+    ui.bellOpen = false;
+    render();
+  }
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && ui.modal) actions['modal.close']();
+  else if (e.key === 'Escape' && ui.bellOpen) { ui.bellOpen = false; render(); }
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[role=button][data-action]')) {
+    e.preventDefault();
+    actions[e.target.dataset.action]?.(e.target.dataset, e, e.target);
+  }
+});
+document.addEventListener('submit', (e) => {
+  const name = e.target.dataset.form;
+  if (!name) return;
+  e.preventDefault();
+  inputs[name]?.(e.target, e);
+});
+document.addEventListener('change', (e) => {
+  const name = e.target.dataset?.change;
+  if (name) changes[name]?.(e.target);
+});
+
+render();
