@@ -1,4 +1,5 @@
 import { avatar, dueLabel, esc, roleChip } from '../ui.js';
+import { safeUrl } from '../domain/links.js';
 import { icon } from './icons.js';
 import { blockers, isBlocked } from '../domain/tasks.js';
 import { fmtShort } from '../domain/dates.js';
@@ -42,7 +43,7 @@ export function taskCard(task, ctx) {
       <h4>${esc(task.title)}</h4>
       ${waiting}
       <div class="tc-meta">${task.role ? roleChip(task.role) : ''} ${dueLabel(task)}
-        ${task.link ? `<a class="link small" href="${esc(task.link)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">Open file ↗</a>` : ''}
+        ${safeUrl(task.link) ? `<a class="link small" href="${esc(safeUrl(task.link))}" target="_blank" rel="noopener" onclick="event.stopPropagation()">Open file ↗</a>` : ''}
       </div>
     </div>
     <div class="tc-actions">${buttons}</div>
