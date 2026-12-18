@@ -6,10 +6,14 @@ const KEY = 'dart-user';
 
 export const session = {
   signIn(id) { sessionStorage.setItem(KEY, id); },
-  signOut() { sessionStorage.removeItem(KEY); },
+  signOut() { if (data.auth) data.auth.signOut(); else sessionStorage.removeItem(KEY); },
 };
 
 export const currentUser = () => {
+  if (data.auth) { // Firebase: the signed-in Google account, matched to the allowlist
+    const email = data.getState().auth.email;
+    return (email && data.getState().users.find((u) => u.email.toLowerCase() === email && u.active)) || null;
+  }
   const id = sessionStorage.getItem(KEY);
   return data.getState().users.find((u) => u.id === id && u.active) || null;
 };

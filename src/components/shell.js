@@ -40,7 +40,7 @@ export function shell({ state, me, route, body, extras }) {
   <main id="main">${body}</main>
   ${extras}
   ${ui.toast ? `<div class="toast" role="status">${esc(ui.toast.text)}</div>` : ''}
-  <footer class="foot">Prototype · data stored in this browser only (${esc(data.name)})</footer>`;
+  <footer class="foot">${data.auth ? 'Live data' : 'Prototype · data stored in this browser only'} (${esc(data.name)})</footer>`;
 }
 
 /** Where this notification goes by email, for the small grey line under it. */
