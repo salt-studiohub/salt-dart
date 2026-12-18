@@ -4,7 +4,7 @@ import { usesModules } from '../domain/projectTypes.js';
 import { healthRules, projectHealth, milestoneProgress } from '../domain/progress.js';
 import { indexById, isBlocked, isFinished, isLive, isOverdue } from '../domain/tasks.js';
 import { diffDays, fmtShort, today } from '../domain/dates.js';
-import { addMilestone, addModule, removeMilestones, renameMilestone, renameModule, saveProjectTeam } from '../services.js';
+import { addMilestone, addModule, duplicateMilestoneById, removeMilestones, renameMilestone, renameModule, saveProjectTeam } from '../services.js';
 import { teamChanges, teamOf, cleanTeam } from '../domain/team.js';
 import { toast } from '../ui.js';
 import { currentUser } from '../session.js';
@@ -134,7 +134,7 @@ export function projectView({ state, me, route }) {
       <summary>
         <span class="ms-title">${esc(inModule ? shortTitle(m) : m.title)}</span>
         <span class="ms-meta">${progressText(p.finished, p.total, ts.filter((x) => isOverdue(x, t)).length)}</span>
-        ${can.manageProject(me, project) ? `<button class="icon-btn" title="Edit or remove milestone" aria-label="Edit milestone" data-action="ms.edit" data-id="${m.id}">${icon('pencil', 16)}</button>` : ''}
+        ${can.manageProject(me, project) ? `<button class="icon-btn" title="Duplicate milestone" aria-label="Duplicate milestone ${esc(m.title)}" data-action="ms.duplicate" data-id="${m.id}">${icon('copy', 16)}</button><button class="icon-btn" title="Edit or remove milestone" aria-label="Edit milestone" data-action="ms.edit" data-id="${m.id}">${icon('pencil', 16)}</button>` : ''}
       </summary>
       <ul class="tlist">${ts.map(taskRow).join('')}</ul>
       ${can.contribute(me, project) ? `<button class="btn btn-ghost small-btn" data-action="task.add" data-ms="${m.id}">${icon('plus', 14)} Add task</button>` : ''}
@@ -300,6 +300,7 @@ export function addDialog(state) {
         ${m.confirm ? `<div class="confirm-box"><b>Remove “${esc(own(x))}”?</b><p class="small">Its ${n} ${n === 1 ? 'task' : 'tasks'} go to Trash with it, and anything elsewhere that waited for them stops waiting. An admin can restore it.</p>
           <div class="form-actions"><button type="button" class="btn btn-danger" data-action="proj.remove" data-id="${project.id}" data-ms="${x.id}">Yes, remove</button><button type="button" class="btn btn-ghost" data-action="msedit.back">Keep it</button></div></div>`
         : `<div class="form-actions"><button class="btn btn-primary" type="submit">Save</button><button class="btn btn-ghost" type="button" data-action="modal.close">Cancel</button>
+          <button class="btn btn-ghost" type="button" data-action="ms.duplicate" data-id="${x.id}">${icon('copy', 14)} Duplicate</button>
           <button class="btn btn-danger-ghost" type="button" data-action="msedit.ask">Remove milestone</button></div>`}
       </form></div>`;
   }
@@ -347,6 +348,16 @@ Object.assign(actions, {
   },
   'mod.all': ({ v }) => {
     ui.shutMods = v === 'close' ? data.getState().milestones.filter((m) => m.moduleId).map((m) => m.moduleId) : [];
+    rerender();
+  },
+  'ms.duplicate': async ({ id }, e) => {
+    e?.preventDefault(); e?.stopPropagation(); // the button sits inside the card's <summary>: don't also fold the card
+    const btn = e?.target?.closest('button'); if (btn?.disabled) return; if (btn) btn.disabled = true; // one click = one copy
+    try {
+      const built = await duplicateMilestoneById(id, currentUser());
+      ui.modal = null;
+      toast(built ? `Duplicated as “${built.name.charAt(0).toUpperCase() + built.name.slice(1)}” · ${built.tasks.length} ${built.tasks.length === 1 ? 'task' : 'tasks'}` : 'That milestone is gone.');
+    } catch (err) { console.error('Duplicate failed:', err); toast('Could not duplicate the milestone. Please try again.'); }
     rerender();
   },
   'ms.edit': ({ id }, e) => { e?.preventDefault(); e?.stopPropagation(); const x = data.getState().milestones.find((q) => q.id === id); ui.modal = { type: 'projadd', kind: 'msedit', id: x.projectId, ms: id }; rerender(); },
