@@ -831,3 +831,10 @@ details.modbox:not([open]) { padding-bottom: 2px; } details.modbox:not([open]) >
 .me-panel .btn { width: 100%; justify-content: center; min-height: 44px; }
 /* the phone rule that hides the top bar's inline Sign out (.me .btn) must not hide the one inside the account menu */
 .me .me-panel .btn { display: inline-flex; }
+
+/* Phones: the toolbar under the page title lines up with everything else (left edge).
+   Without the "Mine / Team tasks" switch (non-admins) an empty spacer used to push List/Calendar to the right. */
+@media (max-width: 820px) {
+  .work-bar { justify-content: flex-start; }
+  .work-bar > span:empty { display: none; }
+}
