@@ -14,7 +14,8 @@ import { actions, changes, esc, inputs, rerender, toast, ui } from '../ui.js';
 import { icon } from '../components/icons.js';
 import { data } from '../data/index.js';
 import { saveTaskTemplate, saveTemplateTree } from '../services.js';
-import { newId } from '../domain/instantiate.js';
+import { instantiateProject, newId } from '../domain/instantiate.js';
+import { fmtShort, nextWorkday, today } from '../domain/dates.js';
 import { ROLES, usedBy } from '../domain/templates.js';
 import { canEditTemplate, canShare, isPrivate, visibilityOf, visibleState } from '../domain/access.js';
 import { currentUser } from '../session.js';
@@ -85,7 +86,8 @@ function load(root, id, state) {
   return d;
 }
 const D = () => ui.draft;
-const touch = () => { if (D()) { D().dirty = true; document.querySelector('.savebar')?.classList.add('dirty'); const s = document.querySelector('.savebar span'); if (s) s.textContent = 'Unsaved changes'; } };
+if (ui.tplAdv === undefined) ui.tplAdv = localStorage.getItem('dart.tplAdv') === '1';
+const touch = () => { if (D()) { D().dirty = true; document.querySelector('.savebar')?.classList.add('dirty'); const s = document.querySelector('.savebar span'); if (s) s.textContent = 'Unsaved changes'; document.querySelector('.chip-unsaved')?.removeAttribute('hidden'); } };
 
 /** Other saved templates that use this box (not counting the one being edited). */
 const sharedCount = (d, kind, id, state) =>
@@ -106,10 +108,21 @@ const modeSel = (list, i, a, attrs) => {
 const repeatCtl = (rep, attrs) => (rep
   ? `<span class="rep" title="${esc(rep.label)}"><button type="button" data-action="tpl.rep" data-d="-1" ${attrs} aria-label="Fewer">−</button><span>× ${rep.default}</span><button type="button" data-action="tpl.rep" data-d="1" ${attrs} aria-label="More">+</button></span>`
   : `<button type="button" class="linkish" data-action="tpl.rep.on" ${attrs}>repeat</button>`);
-const tools = (kind, i, n, attrs) => `<span class="etools">
-  <button type="button" class="icon-btn" data-action="tpl.up" data-k="${kind}" data-i="${i}" ${attrs} aria-label="Move up" ${i === 0 ? 'disabled' : ''}>${icon('up', 15)}</button>
-  <button type="button" class="icon-btn" data-action="tpl.down" data-k="${kind}" data-i="${i}" ${attrs} aria-label="Move down" ${i === n - 1 ? 'disabled' : ''}>${icon('down', 15)}</button>
-  <button type="button" class="icon-btn" data-action="tpl.rm" data-k="${kind}" data-i="${i}" ${attrs} aria-label="Remove">${icon('close', 15)}</button></span>`;
+/** One "⋯" menu per row: move, remove, and the rarely used extras (passed in as menu buttons). */
+const tools = (kind, i, n, attrs, extra = '') => `<span class="etools"><details class="addmenu rowmenu"><summary class="icon-btn" aria-label="More actions" title="More actions">${icon('more', 15)}</summary>
+  <div class="menu">${extra}
+  <button type="button" data-action="tpl.up" data-k="${kind}" data-i="${i}" ${attrs} ${i === 0 ? 'disabled' : ''}>${icon('up', 14)} Move up</button>
+  <button type="button" data-action="tpl.down" data-k="${kind}" data-i="${i}" ${attrs} ${i === n - 1 ? 'disabled' : ''}>${icon('down', 14)} Move down</button>
+  <button type="button" class="danger" data-action="tpl.rm" data-k="${kind}" data-i="${i}" ${attrs}>${icon('trash', 14)} Remove</button></div></details></span>`;
+const menuItems = (it, list, i, a, attrs, what) => `
+  ${it.repeat ? '' : `<button type="button" data-action="tpl.rep.on" ${attrs}>${icon('plus', 14)} Repeat this ${what}…</button>`}
+  ${i === 0 ? '' : `<button type="button" class="adv" data-action="tpl.modeset" data-mode="seq" ${attrs}>Start after previous</button><button type="button" class="adv" data-action="tpl.modeset" data-mode="par" ${attrs}>Start with previous</button>`}
+  <button type="button" class="adv" data-action="tpl.copy" ${attrs}>${icon('copy', 14)} Make my own copy</button>`;
+const orderTag = (list, i, a) => { const m = modeOf(list, i, a); return m === 'par' ? '<span class="tag adv">with previous</span>' : m === 'custom' ? `<span class="tag adv">waits for ${a.deps(list[i]).length || 'nothing'}</span>` : ''; };
+const repeatOnly = (rep, attrs) => (rep ? repeatCtl(rep, attrs) : '');
+const totalMilestones = (d) => Object.values(d.modules).reduce((n, m) => n + m.items.length, 0);
+const msClosed = (d, fid) => d.closed[fid] ?? d.defMs ?? totalMilestones(d) > 1;
+const modClosed = (d, fid) => d.closed[fid] ?? d.defMod ?? false;
 
 /** The pen: everything about one task, including exactly which earlier tasks it waits for. */
 function taskPanel(w, t, i, attrs, others) {
@@ -127,6 +140,8 @@ function taskPanel(w, t, i, attrs, others) {
   </div>`;
 }
 
+const tasksHead = '<div class="tasks-head" aria-hidden="true"><span></span><span>Task</span><span>Role</span><span class="tshare"></span><span>Days</span><span class="mode">Starts</span><span class="pen"></span><span></span></div>';
+
 function taskRows(d, w) {
   const st = data.getState();
   return w.tasks.map((t, i) => {
@@ -142,7 +157,7 @@ function taskRows(d, w) {
       <span class="tshare">${others ? `<span class="shared" title="This task template is also used in ${others} other milestone${others > 1 ? 's' : ''}. Edits change them all.">${icon('copy', 12)} ${others}</span><button type="button" class="linkish" data-action="tpl.copy" data-k="t" ${attrs} title="Give this milestone its own copy of this task">copy</button>` : ''}</span>
       <span class="days"><input class="in" type="number" min="0" max="60" data-e="workDays" data-k="t" ${attrs} value="${t.workDays}" aria-label="Workdays"><small>d</small></span>
       ${modeSel(w.tasks, i, L.task, `data-k="t" ${attrs}`)}
-      <button type="button" class="icon-btn ${open ? 'on' : ''}" data-action="tpl.more" data-key="${esc(w.id)}:${esc(t.key)}" aria-label="Edit task details" title="Edit task details" aria-expanded="${!!open}">${icon('pencil', 14)}</button>
+      <button type="button" class="icon-btn pen ${open ? 'on' : ''}" data-action="tpl.more" data-key="${esc(w.id)}:${esc(t.key)}" aria-label="Edit task details" title="Edit task details" aria-expanded="${!!open}">${icon('pencil', 14)}</button>
       ${tools('t', i, w.tasks.length, `data-w="${esc(w.id)}"`)}
       ${open ? taskPanel(w, t, i, attrs, others) : ''}
     </div>`;
@@ -155,7 +170,7 @@ function milestoneBox(d, state, mod, i) {
   if (!w) return '';
   const attrs = `data-m="${esc(mod.id)}" data-i="${i}"`;
   const fid = `w:${w.id}:${mod.id}:${i}`;
-  const closed = d.closed[fid];
+  const closed = msClosed(d, fid);
   const days = w.tasks.reduce((a, t) => a + t.workDays, 0);
   const ownRo = d.ro || !ed(w);          // the milestone's own content
   const ctlRo = d.ro || !ed(mod);        // how the module uses it (repeat, order, remove, copy)
@@ -166,15 +181,13 @@ function milestoneBox(d, state, mod, i) {
       <button type="button" class="fold-b" data-action="tpl.fold" data-f="${esc(fid)}" aria-label="${closed ? 'Expand' : 'Collapse'}">${closed ? '▸' : '▾'}</button>
       <input class="in nm" ${ownRo ? 'disabled' : ''} data-e="name" data-k="w" data-w="${esc(w.id)}" value="${esc(w.name)}" aria-label="Milestone template name">
       <span class="tag">milestone</span>${ownRo ? `<span class="tag ro-tag">${icon('lock', 11)} view only</span>` : ''}${sharedChip(sharedCount(d, 'workflow', w.id, state), 'template')}
-      ${lock(`${repeatCtl(it.repeat, `data-k="mi" ${attrs}`)}
-      ${modeSel(mod.items, i, L.item, `data-k="mi" ${attrs}`)}
-      <button type="button" class="linkish" data-action="tpl.copy" data-k="mi" ${attrs} title="Give this template its own copy of this milestone so you can change it">make my copy</button>
-      ${tools('mi', i, mod.items.length, `data-m="${esc(mod.id)}"`)}`, ctlRo)}
+      ${lock(`${repeatOnly(it.repeat, `data-k="mi" ${attrs}`)}${orderTag(mod.items, i, L.item)}`, ctlRo)}
+      ${ctlRo ? '' : tools('mi', i, mod.items.length, `data-m="${esc(mod.id)}"`, menuItems(it, mod.items, i, L.item, `data-k="mi" ${attrs}`, 'milestone'))}
     </div>
     <div class="sub">${lock(`<input class="in" data-e="title" data-k="mi" ${attrs} value="${esc(it.title)}" aria-label="Name in the project" placeholder="Name in the project, e.g. Module {m} · Video {n}">`, ctlRo)}
       <span class="muted small">name in the project · {n} = repeat, {m} = module number</span></div>
-    ${closed ? `<div class="muted small pad">${w.tasks.length} tasks · ${days} workdays</div>` : `
-    <div class="tasks">${lock(taskRows(d, w), ownRo)}</div>
+    ${closed ? `<div class="muted small pad">${w.tasks.length} tasks · ${days} workdays${it.repeat ? ` · × ${it.repeat.default}` : ''}</div>` : `
+    <div class="tasks">${tasksHead}${lock(taskRows(d, w), ownRo)}</div>
     ${ownRo ? '' : taskMenu(w.id)}`}
   </div>`;
 }
@@ -202,9 +215,9 @@ function addMenu(kind, state, attrs) {
 function moduleBox(d, state, mod, projItem, pi) {
   const attrs = `data-k="pi" data-i="${pi}"`;
   const fid = `m:${mod.id}:${pi}`;
-  const closed = d.closed[fid];
+  const closed = modClosed(d, fid);
   const ownRo = d.ro || !ed(mod);
-  const body = closed ? `<div class="muted small pad">${mod.items.length} milestones</div>`
+  const body = closed ? `<div class="muted small pad">${mod.items.length} milestone${mod.items.length === 1 ? '' : 's'} · ${mod.items.reduce((n, mi) => n + (d.workflows[mi.workflow]?.tasks.length || 0), 0)} tasks</div>`
     : `${mod.items.map((_, i) => milestoneBox(d, state, mod, i)).join('')}${ownRo ? '' : addMenu('milestone', state, `data-m="${esc(mod.id)}"`)}`;
   return `
   <div class="box mod ${ownRo ? 'is-ro' : ''}" ${projItem ? `data-dl="pi" data-k="pi" data-di="${pi}"` : ''}>
@@ -213,15 +226,51 @@ function moduleBox(d, state, mod, projItem, pi) {
       <button type="button" class="fold-b" data-action="tpl.fold" data-f="${esc(fid)}" aria-label="${closed ? 'Expand' : 'Collapse'}">${closed ? '▸' : '▾'}</button>
       <input class="in nm" ${ownRo ? 'disabled' : ''} data-e="name" data-k="m" data-m="${esc(mod.id)}" value="${esc(mod.name)}" aria-label="Module template name">
       <span class="tag">module</span>${ownRo ? `<span class="tag ro-tag">${icon('lock', 11)} view only</span>` : ''}${sharedChip(sharedCount(d, 'module', mod.id, state), 'template')}
-      ${projItem ? lock(`${repeatCtl(projItem.repeat, attrs)} ${modeSel(d.project.items, pi, L.item, attrs)}
-      <button type="button" class="linkish" data-action="tpl.copy" ${attrs} title="Give this template its own copy of this module so you can change it">make my copy</button>
-      ${tools('pi', pi, d.project.items.length, '')}`, d.ro) : ''}
+      ${projItem ? lock(`${repeatOnly(projItem.repeat, attrs)}${orderTag(d.project.items, pi, L.item)}`, d.ro) : ''}
+      ${projItem && !d.ro ? tools('pi', pi, d.project.items.length, '', menuItems(projItem, d.project.items, pi, L.item, attrs, 'module')) : ''}
     </div>
     ${projItem ? `<div class="sub">${lock(`<input class="in" data-e="title" ${attrs} value="${esc(projItem.title)}" aria-label="Name in the project" placeholder="Name in the project, e.g. Module {n}">`, d.ro)}
       <span class="muted small">name in the project · {n} = which repeat</span></div>` : ''}
     ${body}
   </div>`;
 }
+
+/** A read-only look at the project this template would make today, with the default counts. */
+function previewPanel(d) {
+  const st = data.getState();
+  let res;
+  try {
+    res = instantiateProject({ projectTpl: d.project, moduleTemplates: Object.values(d.modules), workflows: Object.values(d.workflows), taskTemplates: st.taskTemplates,
+      project: { id: 'preview', startDate: nextWorkday(today(), st.settings.schedule) }, schedule: st.settings.schedule });
+  } catch { return ''; }
+  const { milestones, tasks } = res;
+  if (!milestones.length) return '';
+  const rows = milestones.slice(0, 40).map((m) => {
+    const ts = tasks.filter((t) => t.milestoneId === m.id);
+    const a = ts.map((t) => t.start).sort()[0], b = ts.map((t) => t.due).sort().pop();
+    return `<tr><td>${esc(m.moduleTitle ? `${m.moduleTitle} · ${m.title}` : m.title)}</td><td>${ts.length}</td><td>${fmtShort(a)} – ${fmtShort(b)}</td></tr>`;
+  }).join('');
+  const end = tasks.map((t) => t.due).sort().pop();
+  return `<details class="tpl-preview card"><summary><b>Preview as a project</b> <span class="muted small">${milestones.length} milestones · ${tasks.length} tasks · finishes ${fmtShort(end)} if started today</span></summary>
+    <table class="table compact"><thead><tr><th>Milestone</th><th>Tasks</th><th>Dates</th></tr></thead><tbody>${rows}</tbody></table>
+    ${milestones.length > 40 ? `<p class="muted small">…and ${milestones.length - 40} more.</p>` : ''}
+    <p class="muted small">Uses the default counts and your last structural change. Typing a name does not refresh it.</p></details>`;
+}
+
+const starter = () => {
+  const mods = visible().moduleTemplates;
+  return `<div class="starter card"><h3>Start your template</h3>
+    <p class="muted">A project template is a list of modules. Begin with a blank one, or reuse a module someone already made.</p>
+    <div class="starter-btns"><button type="button" class="btn btn-primary" data-action="tpl.addbox" data-kind="module" data-ref="">${icon('plus', 16)} Add a blank module</button>
+    ${mods.slice(0, 6).map((m) => `<button type="button" class="btn btn-ghost" data-action="tpl.addbox" data-kind="module" data-ref="${esc(m.id)}">${esc(m.name)}</button>`).join('')}</div></div>`;
+};
+const tip = () => (localStorage.getItem('dart.tplTipOff') ? '' : `<div class="tip"><div><b>How it fits together</b><br>A project is made of modules, a module of milestones, a milestone of tasks. Use <b>⋯ › Repeat</b> to make a part appear several times, like Module 1, 2, 3. Nothing is saved until you press Save.</div><button type="button" class="btn btn-ghost small-btn" data-action="tpl.tip.off">Got it</button></div>`);
+const outlineBar = (d) => {
+  const adv = ui.tplAdv;
+  return `<div class="outline-bar">
+    ${d.root === 'workflow' ? '<span></span>' : `<span class="ob-fold"><button type="button" class="linkish" data-action="tpl.foldall" data-to="open">Expand all</button> · <button type="button" class="linkish" data-action="tpl.foldall" data-to="closed">Collapse all</button></span>`}
+    <span class="seg" role="group" aria-label="Detail level"><button type="button" class="${adv ? '' : 'on'}" data-action="tpl.adv" data-to="0" title="Names, roles and days only">Simple</button><button type="button" class="${adv ? 'on' : ''}" data-action="tpl.adv" data-to="1" title="Also shows ordering, shared boxes and project names">Advanced</button></span></div>`;
+};
 
 /** One line: what this box makes with its default counts. */
 function summary(d) {
@@ -254,7 +303,7 @@ export function templateEditorView({ state: full, route }) {
     head = `<div class="two"><label>Name <input class="in" data-e="name" data-k="p" value="${esc(d.project.name)}"></label>
       <label>Project type <select class="in" data-e="kind" data-k="p" ${d.ro ? 'disabled' : ''}>${!typeOfKind(d.project.kind) ? '<option value="" selected disabled>Choose a type…</option>' : ''}${PROJECT_TYPES.map((t) => `<option value="${esc(t.label)}" ${typeOfKind(d.project.kind) === t.id ? 'selected' : ''}>${esc(t.label)} · ${t.modules ? 'modules, milestones, tasks' : 'milestones, tasks'}</option>`).join('')}</select></label></div>
       <label>Description <input class="in" data-e="description" data-k="p" value="${esc(d.project.description || '')}" placeholder="When would someone use this template?"></label>`;
-    body = `${d.project.items.map((it, i) => (d.modules[it.module] ? moduleBox(d, state, d.modules[it.module], it, i) : '')).join('')}${d.ro ? '' : addMenu('module', state, '')}`;
+    body = d.project.items.length ? `${d.project.items.map((it, i) => (d.modules[it.module] ? moduleBox(d, state, d.modules[it.module], it, i) : '')).join('')}${d.ro ? '' : addMenu('module', state, '')}` : (d.ro ? '' : starter());
   } else if (root === 'module') {
     const m = d.modules[route.id];
     head = `<label>Module name <input class="in" data-e="name" data-k="m" data-m="${esc(m.id)}" value="${esc(m.name)}"></label>`;
@@ -271,7 +320,7 @@ export function templateEditorView({ state: full, route }) {
     const w = d.workflows[route.id];
     head = `<label>Milestone name <input class="in" data-e="name" data-k="w" data-w="${esc(w.id)}" value="${esc(w.name)}"></label>
       <label>What is it for? <input class="in" data-e="goal" data-k="w" data-w="${esc(w.id)}" value="${esc(w.goal || '')}" placeholder="One sentence"></label>`;
-    body = `<div class="box mil"><div class="tasks">${lock(taskRows(d, w), d.ro)}</div>${d.ro ? '' : taskMenu(w.id)}</div>`;
+    body = `<div class="box mil"><div class="tasks">${tasksHead}${lock(taskRows(d, w), d.ro)}</div>${d.ro ? '' : taskMenu(w.id)}</div>`;
   }
   head = lock(head, d.ro);
   const rootKind = { template: 'projectTemplates', module: 'moduleTemplates', workflow: 'workflows', task: 'taskTemplates' }[root];
@@ -284,10 +333,12 @@ export function templateEditorView({ state: full, route }) {
   <section class="page narrow-ish editor-page">
     <a class="back" href="#/templates">${icon('arrow-left', 16)} Templates</a>
     <header class="page-head"><div><p class="eyebrow">${title}</p><h1>${esc(doc.name || 'Untitled')}</h1>
-      <p class="lead">${summary(d)}</p></div>${visChip}</header>
+      <p class="lead">${summary(d)}</p></div><div class="head-r"><span class="chip-unsaved" ${d.dirty ? '' : 'hidden'}>Unsaved changes</span>${visChip}</div></header>
     ${d.ro ? `<div class="ro-banner">${icon('lock', 15)} <span>This is ${doc.ownerId ? 'a teammate\'s' : 'a team'} template. You can look, but only ${doc.ownerId ? 'they or a manager' : 'managers'} can change it.</span><button type="button" class="btn btn-ghost small-btn" data-action="tpl.mycopy" data-kind="${rootKind}">Make my own copy</button></div>` : ''}
     <form class="editor card" data-form="tpl.save">${head}</form>
-    <div class="outline">${body}</div>
+    ${root === 'task' ? '' : `${root === 'template' || root === 'module' ? tip() : ''}${outlineBar(d)}`}
+    <div class="outline ${ui.tplAdv ? 'adv-on' : 'simple'}">${body}</div>
+    ${root === 'template' ? previewPanel(d) : ''}
     <div class="savebar ${d.dirty ? 'dirty' : ''}"><span class="muted small">${d.ro ? 'View only' : d.dirty ? 'Unsaved changes · ⌘S to save' : 'No changes yet'}</span>
       <a class="btn btn-ghost" href="#/templates">Close</a>${d.ro ? '' : '<button type="button" class="btn btn-primary" data-action="tpl.save">Save</button>'}</div>
   </section>`;
@@ -374,7 +425,11 @@ Object.assign(changes, {
 
 Object.assign(actions, {
   'draft.clear': () => { ui.draft = null; },
-  'tpl.fold': ({ f }) => { D().closed[f] = !D().closed[f]; rerender(); },
+  'tpl.fold': ({ f }) => { const d = D(); const cur = f.startsWith('m:') ? modClosed(d, f) : msClosed(d, f); d.closed[f] = !cur; rerender(); },
+  'tpl.foldall': ({ to }) => { const d = D(); d.closed = {}; d.defMs = to === 'closed'; d.defMod = to === 'closed'; rerender(); },
+  'tpl.adv': ({ to }) => { ui.tplAdv = to === '1'; localStorage.setItem('dart.tplAdv', to); rerender(); },
+  'tpl.tip.off': () => { localStorage.setItem('dart.tplTipOff', '1'); rerender(); },
+  'tpl.modeset': (ds) => { const { list, a } = listFor(ds); setMode(list, Number(ds.i), ds.mode, a); redraw(); },
   'tpl.more': ({ key }) => { D().more[key] = !D().more[key]; rerender(); },
   'tpl.up': (ds) => { const { list, a } = listFor(ds); move(list, Number(ds.i), -1, a); redraw(); },
   'tpl.down': (ds) => { const { list, a } = listFor(ds); move(list, Number(ds.i), 1, a); redraw(); },
@@ -411,11 +466,14 @@ Object.assign(actions, {
       else { const w = freshWorkflow(); mod = { id: newId('mt'), name: 'New module', description: '', items: [{ id: 'i1', workflow: w.id, title: 'New milestone' }] }; dd.modules[mod.id] = mod; dd.orig.modules[mod.id] = null; }
       const items = dd.project.items;
       items.push({ id: nextId(items, 'id', 'i'), module: mod.id, title: mod.name, after: items.length ? [items[items.length - 1].id] : [] });
+      dd.closed[`m:${mod.id}:${items.length - 1}`] = false;
+      if (ref) mod.items.forEach((mi, k) => { dd.closed[`w:${mi.workflow}:${mod.id}:${k}`] ??= true; }); // a reused module comes folded; a blank one stays open
     } else {
       const mod = dd.modules[m];
       let wf = ref ? st.workflows.find((x) => x.id === ref) : null;
       if (wf) takeWorkflow(wf.id); else wf = freshWorkflow();
       mod.items.push({ id: nextId(mod.items, 'id', 'i'), workflow: wf.id, title: wf.name, after: mod.items.length ? [mod.items[mod.items.length - 1].id] : [] });
+      dd.closed[`w:${wf.id}:${mod.id}:${mod.items.length - 1}`] = false;
     }
     redraw();
   },
