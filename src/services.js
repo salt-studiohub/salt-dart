@@ -7,6 +7,7 @@ import { instantiateProject, newId } from './domain/instantiate.js';
 import { scheduleProject, applyPatches } from './domain/scheduling.js';
 import { addDays, fmtShort, nextWorkday, today, workdaysBetween } from './domain/dates.js';
 import { instantiateMilestone } from './domain/instantiate.js';
+import { duplicateMilestone } from './domain/duplicate.js';
 import { typeById, typeOfKind } from './domain/projectTypes.js';
 import { canDeleteGroup, buildGroup, buildGroupMessage, buildMessage } from './domain/messages.js';
 import { prefsOf } from './domain/emailPrefs.js';
@@ -139,6 +140,31 @@ export async function addMilestone(projectId, title, actor, { moduleId = null, w
   }
   await data.batch({ milestones: [ms], activity: [logEntry(actor, projectId, null, `${actor.name} added milestone “${name}”`)] });
   return ms;
+}
+
+/**
+ * Duplicate a milestone with its tasks (domain/duplicate.js). The copy sits right after the original, every task starts fresh,
+ * and people with tasks in it hear about it, as with a milestone added from a template.
+ */
+export async function duplicateMilestoneById(id, actor) {
+  const s = data.getState();
+  const m = s.milestones.find((x) => x.id === id && !x.deleted);
+  if (!m) return null;
+  const project = s.projects.find((p) => p.id === m.projectId);
+  const schedule = s.settings.schedule;
+  const built = duplicateMilestone({
+    milestone: m,
+    milestones: s.milestones.filter((x) => x.projectId === m.projectId),
+    tasks: s.tasks.filter((t) => t.projectId === m.projectId),
+    schedule, startFrom: nextWorkday(today(), schedule), todayStr: today(),
+  });
+  const people = [...new Set(built.tasks.map((t) => t.assigneeId).filter((u) => u && u !== actor.id))];
+  await data.batch({
+    milestones: [built.milestone], tasks: built.tasks,
+    notifications: people.map((userId) => ({ id: newId('n'), userId, type: 'assigned', taskId: null, projectId: m.projectId, text: `${actor.name} added “${built.name}” to ${project.code || project.name} with ${built.tasks.filter((t) => t.assigneeId === userId).length} of your tasks.`, createdAt: Date.now(), read: false, emailed: false })),
+    activity: [logEntry(actor, m.projectId, null, `${actor.name} duplicated “${m.title}” (${built.tasks.length} ${built.tasks.length === 1 ? 'task' : 'tasks'})`)],
+  });
+  return built;
 }
 
 /** A new module is a titled box with its first milestone inside it. */
