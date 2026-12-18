@@ -364,8 +364,8 @@ export async function saveRoles(roles) {
 
 // ---------- the rest ----------
 export const markRead = async (ids) => {
-  const list = data.getState().notifications.filter((n) => ids.includes(n.id)).map((n) => ({ ...n, read: true }));
-  if (list.length) await data.put('notifications', list);
+  const list = data.getState().notifications.filter((n) => ids.includes(n.id) && !n.read).map((n) => ({ id: n.id, read: true }));
+  if (list.length) await data.patch({ notifications: list });
 };
 export async function sendMessage(from, to, text) {
   const built = buildMessage({ from, to, text });
@@ -376,9 +376,9 @@ export async function sendMessage(from, to, text) {
 /** Opening a conversation reads it: marks their messages to me, and the matching bell items, as read. */
 export async function markThreadRead(meId, otherId) {
   const s = data.getState();
-  const ms = s.messages.filter((m) => m.toId === meId && m.fromId === otherId && !m.read).map((m) => ({ ...m, read: true }));
-  const ns = s.notifications.filter((n) => n.type === 'message' && n.userId === meId && n.fromId === otherId && !n.read).map((n) => ({ ...n, read: true }));
-  if (ms.length || ns.length) await data.batch({ messages: ms, notifications: ns });
+  const ms = s.messages.filter((m) => m.toId === meId && m.fromId === otherId && !m.read).map((m) => ({ id: m.id, read: true }));
+  const ns = s.notifications.filter((n) => n.type === 'message' && n.userId === meId && n.fromId === otherId && !n.read).map((n) => ({ id: n.id, read: true }));
+  if (ms.length || ns.length) await data.patch({ messages: ms, notifications: ns });
 }
 // ---------- group chats ----------
 export async function createGroup({ name, memberIds }, creator) {
@@ -395,9 +395,9 @@ export async function sendGroupMessage(from, group, text) {
 }
 export async function markGroupRead(meId, groupId) {
   const s = data.getState();
-  const ms = s.messages.filter((m) => m.groupId === groupId && m.fromId !== meId && !(m.readBy || []).includes(meId)).map((m) => ({ ...m, readBy: [...(m.readBy || []), meId] }));
-  const ns = s.notifications.filter((n) => n.groupId === groupId && n.userId === meId && !n.read).map((n) => ({ ...n, read: true }));
-  if (ms.length || ns.length) await data.batch({ messages: ms, notifications: ns });
+  const ms = s.messages.filter((m) => m.groupId === groupId && m.fromId !== meId && !(m.readBy || []).includes(meId)).map((m) => ({ id: m.id, readBy: [...(m.readBy || []), meId] }));
+  const ns = s.notifications.filter((n) => n.groupId === groupId && n.userId === meId && !n.read).map((n) => ({ id: n.id, read: true }));
+  if (ms.length || ns.length) await data.patch({ messages: ms, notifications: ns });
 }
 /** Delete a group chat for everyone. Soft delete: it goes to Trash and an admin can restore it. */
 export async function deleteGroup(groupId, actor) {

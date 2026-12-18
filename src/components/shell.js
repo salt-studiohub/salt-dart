@@ -1,5 +1,5 @@
 import { themePicker } from '../theme.js';
-import { actions, avatar, can, esc, rerender, timeAgo, ui } from '../ui.js';
+import { actions, avatar, can, esc, rerender, timeAgo, toast, ui } from '../ui.js';
 import { icon, logoMark } from './icons.js';
 import { markGroupRead, markRead, markThreadRead, saveEmailPrefs } from '../services.js';
 import { unreadFor, unreadGroupsFor } from '../domain/messages.js';
@@ -40,7 +40,7 @@ export function shell({ state, me, route, body, extras }) {
   <main id="main">${body}</main>
   ${extras}
   ${ui.toast ? `<div class="toast" role="status">${esc(ui.toast.text)}</div>` : ''}
-  <footer class="foot">${data.auth ? 'Live data' : 'Prototype · data stored in this browser only'} (${esc(data.name)})</footer>`;
+  <footer class="foot">${data.auth ? '' : '<span class="foot-note">Prototype · data stored in this browser only</span>'}<span class="foot-credit">Developed with Claude Sonnet 5.5 by the Ateneo SALT Institute</span></footer>`;
 }
 
 /** Where this notification goes by email, for the small grey line under it. */
@@ -113,7 +113,8 @@ Object.assign(actions, {
   'bell.toggle': () => { ui.bellOpen = !ui.bellOpen; rerender(); },
   'bell.readall': async () => {
     const me = currentUser();
-    await markRead(data.getState().notifications.filter((n) => n.userId === me.id && !n.read).map((n) => n.id));
+    try { await markRead(data.getState().notifications.filter((n) => n.userId === me.id && !n.read).map((n) => n.id)); }
+    catch (e) { console.error('Mark all read failed:', e); toast('Could not mark them as read. Check your connection and try again.'); }
   },
   'bell.open': async ({ id, task, from, group }) => {
     await markRead([id]);

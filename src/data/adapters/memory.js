@@ -79,6 +79,13 @@ export function createMemoryAdapter() {
       for (const [collection, docs] of Object.entries(ops)) upsert(collection, docs);
       commit();
     },
+    /** Change only the listed fields of existing documents: { collection: [{ id, field: value }] }. */
+    async patch(ops) {
+      for (const [collection, changes] of Object.entries(ops)) {
+        for (const { id, ...fields } of changes) { const d = state[collection].find((x) => x.id === id); if (d) Object.assign(d, fields); }
+      }
+      commit();
+    },
     /** Soft delete: the document stays, marked as deleted. Nothing is lost. */
     async remove(collection, id, byUserId) {
       const d = state[collection].find((x) => x.id === id);

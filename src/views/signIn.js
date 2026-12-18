@@ -35,6 +35,7 @@ export function signInView(state) {
           ${denied ? `<p class="error">That account isn't on the allowlist. Ask an admin to add you.</p>` : ''}
         </form>
       </div>` : ''}
+      <p class="signin-credit">Developed with Claude Sonnet 5.5 by the Ateneo SALT Institute</p>
     </div>
   </main>`;
 }

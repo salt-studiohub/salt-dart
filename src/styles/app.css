@@ -788,3 +788,35 @@ details.modbox:not([open]) { padding-bottom: 2px; } details.modbox:not([open]) >
 .dot-on { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #2fb170; margin-left: 8px; vertical-align: middle; }
 
 .page.narrow-ish.people-page { max-width: 1040px; } /* the access table keeps names and headers on one line, so it needs the room */
+
+/* Phones: the sign-in card must never be wider than the screen (its grid track used to grow to the text's full length) */
+.signin { grid-template-columns: minmax(0, 1fr); }
+.signin-card { box-sizing: border-box; width: min(440px, 100%); min-width: 0; }
+.signin-card p, .signin-card h1, .signin-card .btn { overflow-wrap: anywhere; }
+@media (max-width: 480px) { .signin { padding: 14px; } .signin-card { padding: 26px 20px; } .signin-card h1 { font-size: 38px; } }
+
+/* ---- Phones: nothing may be wider than the screen ---- */
+@media (max-width: 820px) {
+  /* a bare 1fr can't shrink below its content, so one long title pushed the date off-screen */
+  .trow { grid-template-columns: 26px minmax(0, 1fr) auto; }
+  .trow.solo { grid-template-columns: 26px minmax(0, 1fr) auto 40px; }
+  .trow .ttitle, .mrow .mtitle, .tcard h4 { overflow-wrap: anywhere; }
+  .mrow > .mmain { min-width: 0; }
+}
+/* drawers (task, chat, people): long titles wrap instead of widening the panel */
+.drawer { overflow-x: hidden; }
+.drawer header > * { min-width: 0; }
+.drawer header h2, .drawer h2 { overflow-wrap: anywhere; }
+.drawer header .icon-btn, .drawer header .chat-tools { flex: none; }
+@media (max-width: 520px) { .drawer header h2 { font-size: 24px; } }
+/* dropdown menus open inside the screen, not off its left edge */
+@media (max-width: 520px) {
+  .newmenu .menu, .addmenu .menu { left: 0; right: auto; min-width: min(280px, calc(100vw - 32px)); max-width: calc(100vw - 32px); }
+}
+
+/* Footer credit: shown on every screen size (the old footer was hidden on phones) */
+.foot { display: grid; gap: 4px; padding: 18px 16px 26px; font-family: var(--body); }
+.foot-credit { font-size: 12.5px; color: var(--muted); }
+.foot-note { font-size: 11px; opacity: .8; }
+@media (max-width: 820px) { .foot { display: grid; padding: 16px 16px calc(116px + env(safe-area-inset-bottom)); } .foot-note { display: none; } } /* clears the fixed bottom nav */
+.signin-card .signin-credit { margin-top: 6px; font-size: 12px; color: var(--muted); line-height: 1.4; }

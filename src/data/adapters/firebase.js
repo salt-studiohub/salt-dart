@@ -187,6 +187,16 @@ export function createFirebaseAdapter() {
 
     async put(col, docs) { await writeAll({ [col]: docs }); },
     async batch(ops) { await writeAll(ops); },
+    /** Change only the listed fields: { collection: [{ id, field: value }] }. Sends just those fields, which is what the security rules check. */
+    async patch(ops) {
+      const writes = [];
+      for (const [col, changes] of Object.entries(ops)) for (const { id, ...fields } of changes) { const d = find(col, id); if (d) writes.push([col, d, fields]); }
+      for (let i = 0; i < writes.length; i += 450) {
+        const b = writeBatch(db);
+        for (const [col, d, fields] of writes.slice(i, i + 450)) b.update(doc(db, col, idOf(col, d)), clean(fields));
+        await b.commit();
+      }
+    },
     async remove(col, id, byUserId) {
       const d = find(col, id);
       if (d) await setDoc(doc(db, col, idOf(col, d)), clean({ ...d, deleted: { at: Date.now(), by: byUserId } }));
