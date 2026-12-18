@@ -1,4 +1,5 @@
 import { actions, dueLabel, esc, progressBar, rerender, roleChip, ui } from '../ui.js';
+import { safeUrl } from '../domain/links.js';
 import { fmtLong } from '../domain/dates.js';
 import { icon } from '../components/icons.js';
 import { teamTasksPanel } from './tasks.js';
@@ -106,7 +107,7 @@ export function myWorkView({ state, me }) {
         <div class="tc-top">${tag(next)}<span class="muted small">${esc(state.milestones.find((m) => m.id === next.milestoneId)?.title || '')}</span></div>
         <h2>${esc(next.title)}</h2>
         <div class="tc-meta">${next.role ? roleChip(next.role) : ''} ${dueLabel(next)}
-          ${next.link ? `<a class="link small" href="${esc(next.link)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">Open file ↗</a>` : ''}</div>
+          ${safeUrl(next.link) ? `<a class="link small" href="${esc(safeUrl(next.link))}" target="_blank" rel="noopener" onclick="event.stopPropagation()">Open file ↗</a>` : ''}</div>
       </div>
       <div class="tc-actions">
         ${next.status === 'inprogress' ? '' : `<button class="btn btn-ghost" data-action="task.start" data-id="${next.id}">Start</button>`}
