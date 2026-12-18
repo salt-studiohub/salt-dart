@@ -1,0 +1,152 @@
+rules_version = '2';
+
+// Security rules for the real (Firebase) version. Not used by the offline prototype.
+//
+// The allowlist IS the users collection: each document id is a lowercased email.
+// Nobody can sign in to the data unless their email has an active document there.
+// The first admin is created with scripts/bootstrap-admin.mjs (the admin email is passed
+// in as an environment variable, so it never lives in this repository).
+
+service cloud.firestore {
+  match /databases/{db}/documents {
+
+    function signedIn() { return request.auth != null && request.auth.token.email_verified == true; }
+    function userDoc() { return get(/databases/$(db)/documents/users/$(request.auth.token.email.lower())); }
+    function isActive() {
+      return signedIn()
+        && exists(/databases/$(db)/documents/users/$(request.auth.token.email.lower()))
+        && userDoc().data.active == true;
+    }
+    function isAdmin() { return isActive() && userDoc().data.permission == 'admin'; }
+    function isPM() { return isActive() && userDoc().data.permission in ['admin', 'pm']; }
+    // PM role on a project's own team: manages that project only
+    function pmOf(pid) { return isActive() && pid != null && get(/databases/$(db)/documents/projects/$(pid)).data.get('team', []).hasAny([{'role': 'PM', 'userId': userDoc().data.id}]); }
+    // Anyone on a project's team (any role) may add to it. teamIds mirrors project.team for this check.
+    function onTeam(pid) { return isActive() && pid != null && userDoc().data.id in get(/databases/$(db)/documents/projects/$(pid)).data.get('teamIds', []); }
+    function pmAfter(pid) { return isActive() && pid != null && getAfter(/databases/$(db)/documents/projects/$(pid)).data.get('team', []).hasAny([{'role': 'PM', 'userId': userDoc().data.id}]); }
+    function myId() { return userDoc().data.id; }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+
+    // People & access
+    match /users/{email} {
+      allow read: if isActive();
+      allow create: if isAdmin();
+      // admins edit anyone; each person may change only their own email preferences
+      allow update: if isAdmin() || (isActive() && request.auth.token.email.lower() == email && changed().hasOnly(['emailPrefs']));
+      allow delete: if false;                       // people are deactivated, never deleted
+    }
+
+    // Settings (working calendar)
+    match /settings/{doc} {
+      allow read: if isActive();
+      allow write: if isAdmin();
+    }
+
+    // Templates: workflows (groups of tasks) and project templates (recipes made of workflows).
+    // PMs edit them; only admins purge, and only from Trash.
+    match /workflows/{id} {
+      // team boxes (or no visibility field = starter set) are readable by all; private ones only by their owner
+      allow read: if isActive() && (resource.data.get('visibility', 'team') == 'team' || resource.data.get('ownerId', '') == myId());
+      allow create: if isActive() && request.resource.data.ownerId == myId();
+      allow update: if isActive() && (resource.data.get('ownerId', '') == myId() || (resource.data.get('visibility', 'team') == 'team' && isPM()));
+      allow delete: if isAdmin() && resource.data.deleted != null;
+    }
+    match /taskTemplates/{id} {
+      // team boxes (or no visibility field = starter set) are readable by all; private ones only by their owner
+      allow read: if isActive() && (resource.data.get('visibility', 'team') == 'team' || resource.data.get('ownerId', '') == myId());
+      allow create: if isActive() && request.resource.data.ownerId == myId();
+      allow update: if isActive() && (resource.data.get('ownerId', '') == myId() || (resource.data.get('visibility', 'team') == 'team' && isPM()));
+      allow delete: if isAdmin() && resource.data.deleted != null;
+    }
+    match /moduleTemplates/{id} {
+      // team boxes (or no visibility field = starter set) are readable by all; private ones only by their owner
+      allow read: if isActive() && (resource.data.get('visibility', 'team') == 'team' || resource.data.get('ownerId', '') == myId());
+      allow create: if isActive() && request.resource.data.ownerId == myId();
+      allow update: if isActive() && (resource.data.get('ownerId', '') == myId() || (resource.data.get('visibility', 'team') == 'team' && isPM()));
+      allow delete: if isAdmin() && resource.data.deleted != null;
+    }
+    match /projectTemplates/{id} {
+      // team boxes (or no visibility field = starter set) are readable by all; private ones only by their owner
+      allow read: if isActive() && (resource.data.get('visibility', 'team') == 'team' || resource.data.get('ownerId', '') == myId());
+      allow create: if isActive() && request.resource.data.ownerId == myId();
+      allow update: if isActive() && (resource.data.get('ownerId', '') == myId() || (resource.data.get('visibility', 'team') == 'team' && isPM()));
+      allow delete: if isAdmin() && resource.data.deleted != null;
+    }
+
+    // Projects and milestones
+    match /projects/{id} {
+      allow read: if isActive();
+      allow create: if isActive() && request.resource.data.createdBy == myId();   // anyone may start a project; they become its PM
+      allow update: if isPM() || pmOf(id);
+      allow delete: if isAdmin() && resource.data.deleted != null;   // only from Trash
+    }
+    match /milestones/{id} {
+      allow read: if isActive();
+      allow create: if isPM() || pmAfter(request.resource.data.projectId) || onTeam(request.resource.data.projectId);
+      allow update: if isPM() || pmOf(resource.data.projectId);
+      allow delete: if isAdmin() && resource.data.deleted != null;
+    }
+
+    // Tasks
+    match /tasks/{id} {
+      allow read: if isActive();
+      // PMs create any task. Anyone may create a standalone task (no project) for themselves.
+      allow create: if isPM() || pmAfter(request.resource.data.get('projectId', null)) || onTeam(request.resource.data.get('projectId', null))
+        || (isActive() && request.resource.data.projectId == null
+            && request.resource.data.assigneeId == myId()
+            && request.resource.data.createdBy == myId());
+      allow update: if isPM() || pmOf(resource.data.get('projectId', null))
+        // the creator of a standalone task may edit it, including handing it over
+        || (isActive() && resource.data.projectId == null && resource.data.createdBy == myId())
+        // anyone may shift dates (the cascade touches other people's tasks)
+        || (isActive() && changed().hasOnly(['start', 'due']))
+        // the assignee may update their own task
+        || (isActive() && resource.data.assigneeId == myId()
+            && changed().hasOnly(['status', 'completedDate', 'actualStart', 'link', 'note', 'start', 'due']));
+      allow delete: if isAdmin() && resource.data.deleted != null;   // soft delete first, purge from Trash
+    }
+
+    // Notifications: anyone active can create them (they are written when a task changes);
+    // people only read and update their own.
+    match /notifications/{id} {
+      allow create: if isActive();
+      allow read: if isActive() && resource.data.userId == myId();
+      allow update: if isActive() && resource.data.userId == myId() && changed().hasOnly(['read']);
+      allow delete: if false;
+    }
+
+    // Activity log: append-only, readable by PMs
+    match /activity/{id} {
+      allow create: if isActive();
+      allow read: if isPM();
+      allow update, delete: if false;
+    }
+
+    // Team messages: only the two people in the conversation can read them. Sent as yourself, never edited or deleted.
+    function inGroup(gid) { return myId() in get(/databases/$(db)/documents/groups/$(gid)).data.memberIds; }
+    match /groups/{id} {
+      allow read: if isActive() && myId() in resource.data.memberIds;
+      allow create: if isActive() && myId() in request.resource.data.memberIds;
+      // members rename, add people and leave; deleting (or restoring) is for the creator and admins
+      allow update: if isAdmin() || (isActive() && myId() in resource.data.memberIds
+        && (!changed().hasAny(['deleted']) || resource.data.createdBy == myId()));
+      allow delete: if false;
+    }
+    match /messages/{id} {
+      allow create: if isActive() && request.resource.data.fromId == myId()
+        && (!('groupId' in request.resource.data) || inGroup(request.resource.data.groupId));
+      allow read: if isActive() && (resource.data.fromId == myId() || resource.data.get('toId', '') == myId()
+        || ('groupId' in resource.data && inGroup(resource.data.groupId)));
+      allow update: if isActive() && ((resource.data.get('toId', '') == myId() && changed().hasOnly(['read']))
+        || ('groupId' in resource.data && inGroup(resource.data.groupId) && changed().hasOnly(['readBy'])));
+      allow delete: if false;
+    }
+
+    // Reserved for the cost phase: PMs and admins only
+    match /costs/{id} {
+      allow read, write: if isPM();
+    }
+
+    match /{other=**} { allow read, write: if false; }
+  }
+}
