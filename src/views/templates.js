@@ -58,16 +58,15 @@ export function templatesView({ state: full, me }) {
     <div class="typetabs" role="tablist">${TYPES.map((t) => `
       <button role="tab" aria-selected="${t.id === cur.id}" class="typetab ${t.id === cur.id ? 'on' : ''}" data-action="tpl.tab" data-tab="${t.id}">
         <span class="tt-top">${icon(t.icon, 16)}<span class="tt-count">${counts[t.id]}</span></span>
-        <span class="tt-name">${t.tab}</span><span class="tt-hint">${t.hint}</span></button>`).join('')}</div>
+        <span class="tt-name">${t.tab}${t.id === 'projectTemplates' ? ' <em class="tt-start">start here</em>' : ''}</span><span class="tt-hint">${t.hint}</span></button>`).join('')}</div>
 
     <div class="tpl-bar"><input id="tplq" class="search" type="search" placeholder="Search ${cur.tab.toLowerCase()}" aria-label="Search templates" value="">
-      <div class="scope" role="group" aria-label="Show">${[['all', 'All'], ['mine', 'Mine'], ['team', 'Team']].map(([k, l]) => `<button class="${scope === k ? 'on' : ''}" data-action="tpl.scope" data-scope="${k}">${l}</button>`).join('')}</div>
-      <button class="btn btn-ghost small-btn" data-action="tpl.new" data-kind="${cur.id}">${icon('plus', 14)} New ${cur.one.toLowerCase()}</button></div>
+      <div class="scope" role="group" aria-label="Show">${[['all', 'All'], ['mine', 'Mine'], ['team', 'Team']].map(([k, l]) => `<button class="${scope === k ? 'on' : ''}" data-action="tpl.scope" data-scope="${k}">${l}</button>`).join('')}</div></div>
 
     <ul class="tlistx card compact">${items.length ? items.map((it, i) => `
       ${it.tag && it.tag !== items[i - 1]?.tag ? `<li class="kind-sep">${esc(it.tag)}</li>` : ''}
       <li class="trowl" data-s="${esc((it.name + ' ' + it.sub).toLowerCase())}"><div class="pmain"><span class="pname">${esc(it.name)}</span><span class="psub">${esc(it.sub)}</span></div>
-        ${it.used ? `<span class="muted small used">${it.used}</span>` : ''}${tools(it.x)}</li>`).join('') : `<li class="muted pad-l">No ${cur.tab.toLowerCase()} yet.</li>`}</ul>
+        ${it.used ? `<span class="muted small used">${it.used}</span>` : ''}${tools(it.x)}</li>`).join('') : `<li class="empty-l"><p class="muted">No ${cur.tab.toLowerCase()} here yet.</p><button class="btn btn-primary small-btn" data-action="tpl.new" data-kind="${cur.id}">${icon('plus', 14)} New ${cur.one.toLowerCase()}</button></li>`}</ul>
   </section>`;
 }
 
