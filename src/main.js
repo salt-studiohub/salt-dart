@@ -68,11 +68,26 @@ function render() {
   lastRouteKey = key;
 
   const body = ROUTES[route.name]({ state, me, route });
+  // Every redraw replaces the HTML. Without this the open drawer would slide in again each time (the "blink"),
+  // the chat would jump to the top, and a half-typed message would vanish.
+  const hadDrawer = !!app.querySelector('.drawer');
+  if (hadDrawer) app.setAttribute('data-settled', ''); else app.removeAttribute('data-settled');
+  const oldBubbles = app.querySelector('#bubbles');
+  const stickToEnd = !oldBubbles || oldBubbles.scrollHeight - oldBubbles.scrollTop - oldBubbles.clientHeight < 40;
+  const bubblesTop = oldBubbles ? oldBubbles.scrollTop : 0;
+  const act = document.activeElement;
+  const draft = act && app.contains(act) && act.matches('.chat-form [name=text]') ? { v: act.value, s: act.selectionStart, e: act.selectionEnd } : null;
   app.innerHTML = shell({
     state, me, route, body,
     extras: taskDrawer(state, me) + peopleModal(state) + teamModal(state) + addDialog(state) + emailModal(state, me),
   });
   if (route.name === 'new-project') mountNewProject(app);
+  const newBubbles = app.querySelector('#bubbles');
+  if (newBubbles) newBubbles.scrollTop = stickToEnd ? newBubbles.scrollHeight : bubblesTop;
+  if (draft) {
+    const input = app.querySelector('.chat-form [name=text]');
+    if (input) { input.value = draft.v; input.focus(); try { input.setSelectionRange(draft.s, draft.e); } catch { /* not a text input */ } }
+  }
   window.scrollTo(0, key === lastRouteKey && app.className === '' ? scroll : 0);
 }
 

@@ -12,6 +12,8 @@ import { isFinished, isLive } from '../domain/tasks.js';
 const PERMS = { admin: 'Admin', pm: 'PM', member: 'Member' };
 
 export function peopleView({ state, me }) {
+  const online = new Set([...(state.onlineIds || []), me.id]); // you are online by definition
+  const onlineNow = state.users.filter((u) => u.active && online.has(u.id));
   const open = (id) => state.tasks.filter((t) => isLive(t) && t.assigneeId === id && !isFinished(t)).length;
   const team = state.users.filter((u) => u.active && u.id !== me.id);
   const row = (u) => {
@@ -19,7 +21,7 @@ export function peopleView({ state, me }) {
     const unread = unreadFrom(state.messages, me.id, u.id).length;
     return `
     <li class="person ${unread ? 'has-unread' : ''}">
-      ${avatar(u, 38)}
+      <span class="pres ${online.has(u.id) ? 'on' : ''}" ${online.has(u.id) ? 'title="Online now"' : ''}>${avatar(u, 38)}</span>
       <div class="pmain"><span class="pname">${esc(u.name)} ${roleChip(u.roleType)}</span>
         <span class="psub">${last ? `${last.fromId === me.id ? 'You: ' : ''}${esc(last.text)}` : `${esc(ROLES[u.roleType]?.label || u.roleType)} · ${open(u.id) || 'no'} open ${open(u.id) === 1 ? 'task' : 'tasks'}`}</span></div>
       ${last ? `<span class="muted small ptime">${timeAgo(last.createdAt)}</span>` : ''}
@@ -41,10 +43,12 @@ export function peopleView({ state, me }) {
     </li>`;
   };
   return `
-  <section class="page narrow-ish">
+  <section class="page narrow-ish people-page">
     <header class="page-head"><div><h1>People</h1>
       <p class="lead">Your team. Say thanks, cheer someone on, or nudge a hand-off.</p></div>
       <button class="btn btn-primary" data-action="group.new">${icon('plus', 16)} New group</button></header>
+    <h2 class="sect">Online now <span class="muted small">${onlineNow.length}</span></h2>
+    <ul class="online-now card">${onlineNow.map((u) => `<li class="chip-online"><span class="pres on">${avatar(u, 26)}</span><b>${esc(u.name.split(' ')[0])}</b>${u.id === me.id ? ' <span class="muted small">(you)</span>' : ''}</li>`).join('')}</ul>
     ${myGroups.length ? `<h2 class="sect">Groups</h2><ul class="people card">${myGroups.map(groupRow).join('')}</ul><h2 class="sect">Everyone</h2>` : ''}
     <ul class="people card">${team.map(row).join('')}</ul>
     ${myGroups.length ? '' : '<p class="muted small groups-hint">Tip: <b>New group</b> starts a chat with several people at once.</p>'}
@@ -52,11 +56,11 @@ export function peopleView({ state, me }) {
     <h2 class="sect">Manage access</h2>
     <p class="muted small">Only people on this list can sign in with Google. Everyone else is blocked by the database rules.</p>
     <div class="card">
-      <table class="table">
+      <table class="table people-table">
         <thead><tr><th>Person</th><th>Email</th><th>Usual role</th><th>Access</th><th>Open tasks</th><th></th></tr></thead>
         <tbody>${state.users.map((u) => `
           <tr class="${u.active ? '' : 'inactive'}">
-            <td>${avatar(u, 28)} <b>${esc(u.name)}</b>${u.id === me.id ? ' <span class="muted small">(you)</span>' : ''}</td>
+            <td>${avatar(u, 28)} <b>${esc(u.name)}</b>${u.id === me.id ? ' <span class="muted small">(you)</span>' : ''}${online.has(u.id) ? '<span class="dot-on" title="Online now"></span>' : ''}</td>
             <td class="small">${esc(u.email)}</td>
             <td><select data-change="user.role" data-id="${u.id}">${Object.keys(ROLES).map((r) => `<option ${r === u.roleType ? 'selected' : ''}>${r}</option>`).join('')}</select></td>
             <td><select data-change="user.perm" data-id="${u.id}">${Object.entries(PERMS).map(([k, l]) => `<option value="${k}" ${k === u.permission ? 'selected' : ''}>${l}</option>`).join('')}</select></td>
@@ -300,6 +304,7 @@ inputs['chat.send'] = async (form) => {
   const to = data.getState().users.find((u) => u.id === form.dataset.id);
   const text = form.text.value;
   if (!text.trim()) return;
+  form.text.value = '';
   await sendMessage(currentUser(), to, text);
   rerender(); scrollBubbles();
   document.querySelector('.chat-form [name=text]')?.focus();
@@ -309,6 +314,7 @@ inputs['group.send'] = async (form) => {
   const g = data.getState().groups.find((x) => x.id === form.dataset.id);
   const text = form.text.value;
   if (!text.trim()) return;
+  form.text.value = '';
   await sendGroupMessage(currentUser(), g, text);
   rerender(); scrollBubbles();
   document.querySelector('.chat-form [name=text]')?.focus();
