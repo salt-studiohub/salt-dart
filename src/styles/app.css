@@ -776,3 +776,20 @@ details.modbox:not([open]) { padding-bottom: 2px; } details.modbox:not([open]) >
 .trow:hover { padding-left: 8px; }
 .tassignee { justify-content: flex-start; min-width: 0; } .tassignee .small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .trow > .due { justify-self: start; text-align: left; white-space: nowrap; }
+
+/* An open drawer or dialog that is merely redrawn (new data arrived) must not play its entrance again */
+#app[data-settled] .drawer, #app[data-settled] .overlay, #app[data-settled] .dialog { animation: none; }
+
+/* People table: names, emails and headers stay on one line */
+.people-table th, .people-table td { white-space: nowrap; }
+.people-table td:first-child { display: table-cell; }
+
+/* Online presence */
+.pres { position: relative; display: inline-flex; flex: none; }
+.pres.on::after { content: ''; position: absolute; right: -1px; bottom: -1px; width: 11px; height: 11px; border-radius: 50%; background: #2fb170; border: 2px solid var(--card); }
+.dot-on { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #2fb170; margin-left: 8px; vertical-align: middle; }
+.online-now { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px; margin: 0 0 8px; list-style: none; }
+.chip-online { display: inline-flex; align-items: center; gap: 8px; padding: 5px 14px 5px 6px; border: 1px solid var(--line); border-radius: 99px; font-size: 14px; background: var(--card); }
+
+.page.narrow-ish.people-page { max-width: 1040px; } /* the access table keeps names and headers on one line, so it needs the room */
+.chip-online .pres.on::after { width: 9px; height: 9px; border-width: 1.5px; }

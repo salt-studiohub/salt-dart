@@ -142,6 +142,12 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Who is online: one small document per person, written only by that person. Read by everyone active.
+    match /presence/{uid} {
+      allow read: if isActive();
+      allow write: if isActive() && uid == myId();
+    }
+
     // Reserved for the cost phase: PMs and admins only
     match /costs/{id} {
       allow read, write: if isPM();

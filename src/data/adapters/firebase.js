@@ -16,6 +16,7 @@ import { getFirebase } from '../../firebase.js';
 import { buildSeed } from '../seed.js';
 import { MODULE_TEMPLATES, PROJECT_TEMPLATES, WORKFLOWS, withTaskTemplates } from '../../domain/templates.js';
 
+const ONLINE_MS = 150000; // a person counts as online if they pinged in the last 2.5 minutes (pings every minute)
 const COLLECTIONS = ['users', 'projects', 'milestones', 'tasks', 'notifications', 'activity', 'groups', 'workflows', 'taskTemplates', 'moduleTemplates', 'projectTemplates', 'messages'];
 const TEMPLATE_COLS = ['workflows', 'taskTemplates', 'moduleTemplates', 'projectTemplates'];
 const clean = (o) => JSON.parse(JSON.stringify(o)); // Firestore rejects undefined
@@ -28,13 +29,14 @@ export function createFirebaseAdapter() {
 
   let parts = {};          // `${collection}:${source}` -> docs, merged per collection
   let merged = {};         // collection -> docs
+  let timers = [], onlineKey = '';
   let settings = defaults, meta = {};
   let authState = { ready: false, email: null, denied: false, usersLoaded: false };
   let unsubs = [], groupUnsubs = [];
   let started = false, seeded = false;
   const firstLoad = new Set();
 
-  const resetData = () => { parts = {}; merged = {}; COLLECTIONS.forEach((c) => (merged[c] = [])); settings = defaults; meta = {}; firstLoad.clear(); started = false; seeded = false; };
+  const resetData = () => { parts = {}; merged = { presence: [] }; COLLECTIONS.forEach((c) => (merged[c] = [])); settings = defaults; meta = {}; firstLoad.clear(); started = false; seeded = false; };
   resetData();
 
   let queued = false;
@@ -55,6 +57,25 @@ export function createFirebaseAdapter() {
     }, (err) => console.error(`Firestore listener ${col}/${source}:`, err.code || err)));
   }
 
+  const onlineIds = () => merged.presence.filter((p) => Date.now() - (p.lastSeen || 0) < ONLINE_MS).map((p) => p.id).sort();
+  // Heartbeats change every minute for everyone, so only redraw when the *set* of online people changes.
+  const refreshOnline = () => { const k = onlineIds().join(','); if (k !== onlineKey) { onlineKey = k; emit(); } };
+  const stopTimers = () => { timers.forEach(clearInterval); timers = []; document.removeEventListener('visibilitychange', onVisible); };
+  let myPresenceId = null;
+  const beat = (lastSeen = Date.now()) => myPresenceId && setDoc(doc(db, 'presence', myPresenceId), { id: myPresenceId, lastSeen }).catch(() => {});
+  function onVisible() { if (document.visibilityState === 'visible') beat(); }
+  function startPresence(mine) {
+    myPresenceId = mine.id;
+    unsubs.push(onSnapshot(collection(db, 'presence'), (snap) => {
+      setPart('presence', 'all', snap.docs.map((d) => ({ ...d.data(), id: d.data().id ?? d.id })));
+      refreshOnline();
+    }, () => { /* rules not updated yet: presence just stays empty */ }));
+    beat();
+    timers.push(setInterval(() => { if (document.visibilityState === 'visible') beat(); }, 60000));
+    timers.push(setInterval(refreshOnline, 30000));
+    document.addEventListener('visibilitychange', onVisible);
+  }
+
   const me = () => merged.users.find((u) => u.email?.toLowerCase() === authState.email && u.active) || null;
 
   function startFor(email) {
@@ -72,6 +93,7 @@ export function createFirebaseAdapter() {
 
   function startRest(mine) {
     const isManager = ['admin', 'pm'].includes(mine.permission);
+    startPresence(mine);
     for (const col of ['projects', 'milestones', 'tasks']) listen(collection(db, col), col, 'all');
     for (const col of TEMPLATE_COLS) {
       listen(query(collection(db, col), where('visibility', '==', 'team')), col, 'team', maybeSeed);
@@ -129,7 +151,7 @@ export function createFirebaseAdapter() {
   }
 
   onAuthStateChanged(auth, (user) => {
-    unsubs.forEach((f) => f()); groupUnsubs.forEach((f) => f()); unsubs = []; groupUnsubs = [];
+    unsubs.forEach((f) => f()); groupUnsubs.forEach((f) => f()); unsubs = []; groupUnsubs = []; stopTimers(); myPresenceId = null; onlineKey = '';
     const denied = authState.denied && !user;
     resetData();
     if (!user) { authState = { ready: true, email: null, denied, usersLoaded: false }; emit(); return; }
@@ -140,7 +162,7 @@ export function createFirebaseAdapter() {
   const snapshot = () => {
     const pending = !authState.ready || (!!authState.email && !authState.usersLoaded);
     return {
-      ...merged, settings, meta,
+      ...merged, settings, meta, onlineIds: onlineIds(),
       auth: { ready: authState.ready, email: authState.email, denied: authState.denied, pending },
       workflows: merged.workflows.filter((w) => !w.deleted),
       taskTemplates: merged.taskTemplates.filter((w) => !w.deleted),
@@ -158,7 +180,7 @@ export function createFirebaseAdapter() {
     name: 'Firebase',
     auth: {
       signInWithGoogle() { authState.denied = false; emit(); return signInWithPopup(auth, new GoogleAuthProvider()); },
-      signOut: () => signOut(auth),
+      async signOut() { await beat(0); return signOut(auth); }, // leave the online list straight away
     },
     getState: snapshot,
     subscribe(fn) { subs.add(fn); return () => subs.delete(fn); },
