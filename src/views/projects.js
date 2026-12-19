@@ -5,6 +5,7 @@ import { healthRules, projectHealth, milestoneProgress } from '../domain/progres
 import { indexById, isBlocked, isFinished, isLive, isOverdue } from '../domain/tasks.js';
 import { diffDays, fmtShort, today } from '../domain/dates.js';
 import { addMilestone, addModule, duplicateMilestoneById, removeMilestones, renameMilestone, renameModule, saveProjectTeam } from '../services.js';
+import { shortName } from '../domain/names.js';
 import { teamChanges, teamOf, cleanTeam } from '../domain/team.js';
 import { toast } from '../ui.js';
 import { currentUser } from '../session.js';
@@ -98,23 +99,53 @@ export function projectView({ state, me, route }) {
   const mss = state.milestones.filter((m) => m.projectId === project.id && !m.deleted).sort((a, b) => a.order - b.order);
   const byId = indexById(state.tasks);
   const h = projectHealth(tasks, t, healthRules(state.settings));
+  const HEALTH_LABELS = { 'on-track': 'On track', 'at-risk': 'At risk', behind: 'Behind', complete: 'Complete', 'not-started': 'Not started' };
+  const planned = tasks.length ? Math.round((tasks.filter((x) => x.baseDue && x.baseDue <= t).length / tasks.length) * 100) : 0;
 
   const members = teamOf(project);
-  const team = members.map((m) => {
-    const u = state.users.find((x) => x.id === m.userId);
-    const isDefault = members.findIndex((x) => x.role === m.role) === members.indexOf(m);
-    return `<span class="teammate" title="${isDefault ? 'Default for ' + esc(m.role) + ' tasks' : esc(m.role)}">${avatar(u, 24)} <span>${esc(u?.name || '—')}</span> ${roleChip(m.role)}</span>`;
-  }).join('') + (can.manageProject(currentUser(), project) ? `<button class="btn btn-ghost small-btn" data-action="team.open" data-id="${project.id}" aria-label="Edit team">${icon('pencil', 14)} Edit team</button>` : '');
+  const people = members.map((m) => ({ m, u: state.users.find((x) => x.id === m.userId) }));
+  const team = `<details class="addmenu team-pop"><summary class="team-sum" aria-label="Team: ${people.length} people">
+      <span class="stack">${people.slice(0, 5).map(({ u }) => avatar(u, 30)).join('')}${people.length > 5 ? `<span class="stack-more">+${people.length - 5}</span>` : ''}</span>
+      <span class="team-n">${people.length} ${people.length === 1 ? 'person' : 'people'}</span></summary>
+    <div class="menu"><div class="muted small mh">Team</div>
+      ${people.map(({ m, u }) => `<div class="team-line">${avatar(u, 24)}<span>${esc(u?.name || '—')}</span>${roleChip(m.role)}</div>`).join('')}
+      ${can.manageProject(currentUser(), project) ? `<button type="button" class="mi-new" data-action="team.open" data-id="${project.id}">${icon('pencil', 14)} Edit team</button>` : ''}
+    </div></details>`;
+
+  // Filters: narrow every milestone to the tasks you care about.
+  const filterKey = ui.pdFilterFor === project.id ? ui.pdFilter || 'all' : 'all';
+  const open = tasks.filter((x) => !isFinished(x));
+  const matchers = {
+    all: () => true,
+    mine: (x) => x.assigneeId === me.id && !isFinished(x),
+    overdue: (x) => isOverdue(x, t),
+    blocked: (x) => !isFinished(x) && isBlocked(x, byId),
+  };
+  const match = matchers[filterKey];
+  const filtering = filterKey !== 'all';
+  const filterBar = `<div class="pfilters" role="group" aria-label="Filter tasks">${[['all', 'All'], ['mine', 'Mine'], ['overdue', 'Overdue'], ['blocked', 'Blocked']].map(([k, l]) => {
+    const n = k === 'all' ? tasks.length : tasks.filter(matchers[k]).length;
+    return `<button type="button" class="${filterKey === k ? 'on' : ''} ${k === 'overdue' && n ? 'is-bad' : ''}" data-action="pd.filter" data-f="${k}" data-p="${project.id}" aria-pressed="${filterKey === k}">${l} <span>${n}</span></button>`;
+  }).join('')}</div>`;
+
+  const nextUp = open.filter((x) => !isBlocked(x, byId)).sort((a, b) => (a.due || '').localeCompare(b.due || '')).slice(0, 5);
+  const nextHtml = !filtering && nextUp.length ? `<section class="card nextup"><h3>Next up</h3><ul class="plain-list">${nextUp.map((x) => {
+    const u = state.users.find((p) => p.id === x.assigneeId);
+    const ms = mss.find((m) => m.id === x.milestoneId);
+    return `<li class="nu-row" data-action="task.open" data-id="${x.id}" tabindex="0" role="button">
+      <span class="nu-main"><b>${esc(x.title)}</b><small>${esc(ms ? (ms.moduleTitle && ms.title.startsWith(ms.moduleTitle) ? ms.title : [ms.moduleTitle, ms.title].filter(Boolean).join(' · ')) : '')}</small></span>
+      <span class="nu-who">${avatar(u, 22)}<span class="small">${esc(u ? shortName(u.name) : 'Unassigned')}</span></span>${dueLabel(x)}</li>`;
+  }).join('')}</ul></section>` : '';
 
   const taskRow = (x) => {
     const u = state.users.find((p) => p.id === x.assigneeId);
     const blocked = isBlocked(x, byId);
-    const deps = (x.dependsOn || []).map((id) => byId.get(id)).filter(Boolean);
+    const deps = blocked ? (x.dependsOn || []).map((id) => byId.get(id)).filter((d) => d && !isFinished(d)) : [];
     return `
     <li class="trow s-${x.status} ${blocked ? 'is-blocked' : ''}" data-action="task.open" data-id="${x.id}" tabindex="0" role="button">
       <span class="check ${x.status}" aria-hidden="true">${x.status === 'done' ? icon('check', 14) : x.status === 'inprogress' ? icon('half', 14) : x.status === 'skip' ? icon('minus', 14) : ''}</span>
-      <span class="ttitle">${esc(x.title)}${deps.length ? `<small>after ${deps.map((d) => esc(d.title)).join(', ')}</small>` : ''}</span>
-      <span class="tassignee">${avatar(u, 24)}<span class="small">${esc(u ? u.name.split(' ')[0] : 'Unassigned')}</span></span>
+      <span class="ttitle">${esc(x.title)}${deps.length ? `<small class="waiting-on">${icon('clock', 12)} Waiting on ${esc(deps[0].title)}${deps.length > 1 ? ` +${deps.length - 1}` : ''}</small>` : ''}</span>
+      <span class="tassignee">${avatar(u, 24)}<span class="small">${esc(u ? shortName(u.name) : 'Unassigned')}</span></span>
       ${dueLabel(x)}
     </li>`;
   };
@@ -126,14 +157,17 @@ export function projectView({ state, me, route }) {
     return rest ? rest[0].toUpperCase() + rest.slice(1) : m.title;
   };
   const msCard = (m, inModule = false) => {
-    const ts = tasks.filter((x) => x.milestoneId === m.id).sort((a, b) => (a.start || '').localeCompare(b.start || '') || a.order - b.order);
+    const all = tasks.filter((x) => x.milestoneId === m.id).sort((a, b) => (a.start || '').localeCompare(b.start || '') || a.order - b.order);
+    const ts = all.filter(match);
+    if (filtering && !ts.length) return '';
     const p = milestoneProgress(tasks, m.id);
     const active = ts.some((x) => !isFinished(x) && !isBlocked(x, byId));
     return `
-    <details class="card ms" ${active ? 'open' : ''}>
+    <details class="card ms" ${active || filtering ? 'open' : ''}>
       <summary>
         <span class="ms-title">${esc(inModule ? shortTitle(m) : m.title)}</span>
-        <span class="ms-meta">${progressText(p.finished, p.total, ts.filter((x) => isOverdue(x, t)).length)}</span>
+        <span class="ms-mini" title="${p.finished} of ${p.total} done"><i style="width:${p.pct}%"></i></span><span class="ms-count">${p.finished}/${p.total}</span>
+        <span class="ms-meta">${progressText(p.finished, p.total, all.filter((x) => isOverdue(x, t)).length)}</span>
         ${can.manageProject(me, project) ? `<button class="icon-btn" title="Duplicate milestone" aria-label="Duplicate milestone ${esc(m.title)}" data-action="ms.duplicate" data-id="${m.id}">${icon('copy', 16)}</button><button class="icon-btn" title="Edit or remove milestone" aria-label="Edit milestone" data-action="ms.edit" data-id="${m.id}">${icon('pencil', 16)}</button>` : ''}
       </summary>
       <ul class="tlist">${ts.map(taskRow).join('')}</ul>
@@ -150,6 +184,7 @@ export function projectView({ state, me, route }) {
   const unitDone = (u) => u.list.every(msDone);
   const unitHtml = (u) => {
     if (!u.moduleId || !u.title) return u.list.map((m) => msCard(m)).join('');
+    if (filtering && !u.list.some((m) => tasks.some((x) => x.milestoneId === m.id && match(x)))) return '';
     const ts = tasks.filter((x) => u.list.some((m) => m.id === x.milestoneId));
     const fin = ts.filter(isFinished).length;
     const shut = (ui.shutMods || []).includes(u.moduleId);
@@ -159,8 +194,8 @@ export function projectView({ state, me, route }) {
   const hasModules = units.some((u) => u.moduleId && u.title);
   const finishedCount = hasModules ? finished.filter((u) => u.moduleId).length : finished.reduce((a, u) => a + u.list.length, 0);
   const finishedWord = hasModules ? 'module' : 'milestone';
-  const msHtml = units.filter((u) => !unitDone(u)).map(unitHtml).join('')
-    + (finished.length ? `<details class="fold" ${ui.foldDoneMs ? 'open' : ''}><summary data-action="fold.doneMs">${icon('check', 15)} ${finishedCount} finished ${finishedWord}${finishedCount === 1 ? '' : 's'}</summary>${finished.map(unitHtml).join('')}</details>` : '');
+  const msHtml = filtering ? units.map(unitHtml).join('') : units.filter((u) => !unitDone(u)).map(unitHtml).join('')
+    + (!filtering && finished.length ? `<details class="fold" ${ui.foldDoneMs ? 'open' : ''}><summary data-action="fold.doneMs">${icon('check', 15)} ${finishedCount} finished ${finishedWord}${finishedCount === 1 ? '' : 's'}</summary>${finished.map(unitHtml).join('')}</details>` : '');
 
   return `
   <section class="page narrow-ish">
@@ -168,12 +203,18 @@ export function projectView({ state, me, route }) {
     <header class="project-head">
       <p class="eyebrow">${esc([project.code, project.kind].filter(Boolean).join(' · '))}</p>
       <h1>${esc(project.name)}</h1>
-      <p class="lead">${h.pct}% done · ${h.finished} of ${h.total} tasks · target ${fmtShort(h.baselineEnd)}${h.slip > 0 ? ` <b class="late">forecast ${fmtShort(h.forecastEnd)} (+${h.slip}d)</b>` : ''}${h.overdue ? ` · <b class="late">${h.overdue} overdue</b>` : ''}
-        ${['at-risk', 'behind'].includes(h.status) ? healthPill(h) : ''}</p>
-      ${progressBar(h.pct)}
+      <div class="pstats">
+        <div class="pstat"><b>${h.pct}%</b><span>done · ${h.finished} of ${h.total} tasks</span></div>
+        <div class="pstat ${h.overdue ? 'is-bad' : ''}"><b>${h.overdue}</b><span>overdue</span></div>
+        <div class="pstat ${h.slip > 0 ? 'is-warn' : ''}"><b>${fmtShort(h.forecastEnd)}</b><span>forecast finish · ${h.slip > 0 ? `${h.slip}d past the ${fmtShort(h.baselineEnd)} target` : `target ${fmtShort(h.baselineEnd)}`}</span></div>
+        <span class="health big h-${h.status}">${HEALTH_LABELS[h.status]}</span>
+      </div>
+      <div class="pbar-wrap">${progressBar(h.pct)}${planned > 0 && planned < 100 ? `<i class="bar-today" style="left:${planned}%" title="Planned by today: ${planned}%"></i>` : ''}</div>
       <div class="team">${team}</div>
     </header>
+    ${nextHtml}
     ${timeline(tasks, mss)}
+    ${filterBar}
     ${hasModules && units.filter((u) => u.moduleId && !unitDone(u)).length > 1 ? `<div class="expand-all"><button class="link" data-action="mod.all" data-v="close">Collapse all modules</button><span class="muted">·</span><button class="link" data-action="mod.all" data-v="open">Expand all</button></div>` : ''}
     ${msHtml || `<div class="empty">Nothing here yet.${can.contribute(me, project) ? ' Use “Add” to create the first module or milestone.' : ''}</div>`}
     ${can.contribute(me, project) ? `<details class="addmenu"><summary class="btn btn-ghost">${icon('plus', 16)} Add</summary>
@@ -187,6 +228,7 @@ export function projectView({ state, me, route }) {
 }
 
 Object.assign(actions, {
+  'pd.filter': ({ f, p }) => { ui.pdFilter = f; ui.pdFilterFor = p; rerender(); },
   'fold.doneMs': () => { ui.foldDoneMs = !ui.foldDoneMs; rerender(); },
   'kind.filter': ({ kind }) => { ui.kindFilter = kind; rerender(); },
   'ms.rename': async ({ id }, e) => {
