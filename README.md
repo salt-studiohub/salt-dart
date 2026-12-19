@@ -18,3 +18,7 @@ The prototype keeps demo data in your browser. "Sign in with Google" lets you pi
 to see each role's view. Demo data is fictional. Use Admin > Reset demo data to start over.
 
 See `docs/ARCHITECTURE.md` for how it is organised and how it will connect to Firebase.
+
+## Email
+
+Real emails (instant alerts and the daily recap) come from Cloud Functions in `functions/`. Setup guide: [docs/EMAIL.md](docs/EMAIL.md).
