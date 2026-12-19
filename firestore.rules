@@ -100,9 +100,9 @@ service cloud.firestore {
         || (isActive() && resource.data.projectId == null && resource.data.createdBy == myId())
         // anyone may shift dates (the cascade touches other people's tasks)
         || (isActive() && changed().hasOnly(['start', 'due']))
-        // the assignee may update their own task
+        // the assignee may update their own task, including reporting a blocker or saying they are still working
         || (isActive() && resource.data.assigneeId == myId()
-            && changed().hasOnly(['status', 'completedDate', 'actualStart', 'link', 'note', 'start', 'due']));
+            && changed().hasOnly(['status', 'completedDate', 'actualStart', 'link', 'note', 'start', 'due', 'blocker', 'snoozeUntil']));
       allow delete: if isAdmin() && resource.data.deleted != null;   // soft delete first, purge from Trash
     }
 

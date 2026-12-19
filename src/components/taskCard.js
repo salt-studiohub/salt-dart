@@ -3,7 +3,9 @@ import { safeUrl } from '../domain/links.js';
 import { icon } from './icons.js';
 import { blockers, isBlocked } from '../domain/tasks.js';
 import { shortName } from '../domain/names.js';
-import { fmtShort } from '../domain/dates.js';
+import { fmtShort, today } from '../domain/dates.js';
+import { hasBlocker, needsPrompt } from '../domain/blockers.js';
+import { blockerNote, overduePrompt } from './blockerUi.js';
 
 /** Label for a standalone task: personal, or who handed it over. */
 export function soloLabel(task, ctx) {
@@ -47,6 +49,7 @@ export function taskCard(task, ctx) {
         ${safeUrl(task.link) ? `<a class="link small" href="${esc(safeUrl(task.link))}" target="_blank" rel="noopener" onclick="event.stopPropagation()">Open file ↗</a>` : ''}
       </div>
     </div>
+    ${hasBlocker(task) ? blockerNote(task, ctx.users, true) : needsPrompt(task, ctx.me?.id, today()) ? overduePrompt(task) : ''}
     <div class="tc-actions">${buttons}</div>
   </article>`;
 }

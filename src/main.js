@@ -8,6 +8,7 @@ import { currentUser } from './session.js';
 import { setRoles } from './domain/templates.js';
 import { shell, emailModal } from './components/shell.js';
 import { taskDrawer } from './components/taskDrawer.js';
+import { blockerDialog } from './components/blockerUi.js';
 import { signInView } from './views/signIn.js';
 import { myWorkView } from './views/myWork.js';
 import { projectsView, projectView } from './views/projects.js';
@@ -79,7 +80,7 @@ function render() {
   const draft = act && app.contains(act) && act.matches('.chat-form [name=text]') ? { v: act.value, s: act.selectionStart, e: act.selectionEnd } : null;
   app.innerHTML = shell({
     state, me, route, body,
-    extras: taskDrawer(state, me) + peopleModal(state) + teamModal(state) + addDialog(state) + emailModal(state, me),
+    extras: taskDrawer(state, me) + blockerDialog(state, me) + peopleModal(state) + teamModal(state) + addDialog(state) + emailModal(state, me),
   });
   if (route.name === 'new-project') mountNewProject(app);
   const newBubbles = app.querySelector('#bubbles');

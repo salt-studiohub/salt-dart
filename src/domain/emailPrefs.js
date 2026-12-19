@@ -1,5 +1,5 @@
 // How a person wants to be emailed. Chat messages are never emailed.
-//   both    (default)  one recap a day at their time, plus an email right away when a task is assigned to them or becomes ready
+//   both    (default)  one recap a day at their time, plus an email right away when a task is assigned to them, becomes ready or is reported blocked
 //   instant            an email for every notification, right away
 //   daily              the daily recap only
 
@@ -13,7 +13,7 @@ export const MODES = [
 export const prefsOf = (user) => ({ ...DEFAULT_PREFS, ...(user?.emailPrefs || {}) });
 
 /** Types that count as "a new task for you": these are emailed at once in the default mode. */
-const NEW_TASK = new Set(['assigned', 'ready']);
+const NEW_TASK = new Set(['assigned', 'ready', 'blocker']);
 
 /** 'none' (chat), 'now' (emailed right away) or 'recap' (goes into the daily email). */
 export function emailPlan(prefs, type) {
