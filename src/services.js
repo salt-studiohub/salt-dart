@@ -14,6 +14,7 @@ import { prefsOf } from './domain/emailPrefs.js';
 import { currentUser } from './session.js';
 import { cleanTeam, roleMapOf, teamChanges, teamOf } from './domain/team.js';
 import { isFinished, isLive } from './domain/tasks.js';
+import { blockerRecipients, makeBlocker, snoozeDate } from './domain/blockers.js';
 import { canEditTemplate, canShare, descendants, isPrivate, ownedBy, teamParents } from './domain/access.js';
 import { BLANK_TEMPLATE, normalizeModuleTemplate, normalizeProjectTemplate, normalizeWorkflow, taskFields, usedBy, withTaskTemplates } from './domain/templates.js';
 
@@ -31,7 +32,10 @@ export async function updateTask(taskId, patch, actor) {
 }
 
 export const startTask = (id, actor) => updateTask(id, { status: 'inprogress', actualStart: today() }, actor);
-export const completeTask = (id, actor) => updateTask(id, { status: 'done', completedDate: today() }, actor);
+export const completeTask = (id, actor) => {
+  const open = data.getState().tasks.find((t) => t.id === id)?.blocker;
+  return updateTask(id, { status: 'done', completedDate: today(), ...(open ? { blocker: null } : {}) }, actor);  // finishing clears an open blocker
+};
 export const reopenTask = (id, actor) => updateTask(id, { status: 'todo', completedDate: null, actualStart: null }, actor);
 
 /** A task inside a project milestone. */
@@ -491,3 +495,43 @@ export function deleteSnapshot(id) {
 
 export async function recordBackup() { await data.saveMeta({ lastBackupAt: Date.now(), lastBackupOk: true }); }
 export { addDays };
+
+
+// ---------- blockers ----------
+
+/** "I'm blocked": record why, and tell the project's PMs (and the person it waits on). */
+export async function reportBlocker(taskId, { reason, waitingOnId }, actor) {
+  const state = data.getState();
+  const task = state.tasks.find((t) => t.id === taskId);
+  const blocker = task && makeBlocker({ reason, waitingOnId }, actor);
+  if (!blocker) return { ok: false, reason: 'Say what is in the way.' };
+  const project = state.projects.find((p) => p.id === task.projectId);
+  const where = project ? ` in ${project.code || project.name}` : '';
+  const waiting = state.users.find((u) => u.id === blocker.waitingOnId);
+  const text = `${actor.name} is blocked on “${task.title}”${where}: ${blocker.reason}${waiting ? ` (waiting on ${waiting.name})` : ''}`;
+  const notifications = blockerRecipients(task, project, state.users, blocker).map((userId) => ({
+    id: newId('n'), userId, type: 'blocker', taskId, projectId: task.projectId || null, text, createdAt: Date.now(), read: false, emailed: false,
+  }));
+  await data.batch({ tasks: [{ ...task, blocker, snoozeUntil: null }], notifications, activity: [logEntry(actor, task.projectId, taskId, `${actor.name} reported a blocker on “${task.title}”: ${blocker.reason}`)] });
+  return { ok: true, notified: notifications.length };
+}
+
+/** Clear a blocker. The person who reported it hears about it if someone else cleared it. */
+export async function resolveBlocker(taskId, actor) {
+  const state = data.getState();
+  const task = state.tasks.find((t) => t.id === taskId);
+  if (!task?.blocker) return { ok: false };
+  const by = task.blocker.byId;
+  const notifications = by && by !== actor.id
+    ? [{ id: newId('n'), userId: by, type: 'blocker', taskId, projectId: task.projectId || null, text: `${actor.name} marked the blocker on “${task.title}” as resolved.`, createdAt: Date.now(), read: false, emailed: false }]
+    : [];
+  await data.batch({ tasks: [{ ...task, blocker: null }], notifications, activity: [logEntry(actor, task.projectId, taskId, `${actor.name} resolved the blocker on “${task.title}”`)] });
+  return { ok: true };
+}
+
+/** "Still working": no overdue prompt on this task for a couple of days. */
+export async function snoozeTask(taskId, actor) {
+  const task = data.getState().tasks.find((t) => t.id === taskId);
+  if (!task) return;
+  await data.batch({ tasks: [{ ...task, snoozeUntil: snoozeDate(today()) }], activity: [logEntry(actor, task.projectId, taskId, `${actor.name} is still working on “${task.title}”`)] });
+}

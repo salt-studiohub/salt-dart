@@ -5,6 +5,8 @@ import { icon } from '../components/icons.js';
 import { teamTasksPanel } from './tasks.js';
 import { can } from '../ui.js';
 import { soloLabel } from '../components/taskCard.js';
+import { hasBlocker, needsPrompt } from '../domain/blockers.js';
+import { blockerNote, overduePrompt } from '../components/blockerUi.js';
 import { blockers, indexById, isBlocked, isFinished, isOverdue } from '../domain/tasks.js';
 import { addDays, fmt, fmtShort, isWorkday, parse, today } from '../domain/dates.js';
 
@@ -92,9 +94,10 @@ export function myWorkView({ state, me }) {
       <div class="mmain" data-action="task.open" data-id="${x.id}" tabindex="0" role="button">
         <span class="mtitle">${esc(x.title)}</span>
         <span class="msub">${tag(x)}${sub ? `<span class="muted small">${sub}</span>` : ''}</span>
+        ${hasBlocker(x) ? `<span class="waiting-on is-flag">${icon('flag', 12)} Blocked: ${esc(x.blocker.reason)}</span>` : ''}
       </div>
       ${blocked ? `<span class="muted small">Starts ${fmtShort(x.start)}</span>` : dueLabel(x)}
-    </li>`;
+    </li>${!blocked && needsPrompt(x, me.id, t) ? `<li class="mrow-ask">${overduePrompt(x)}</li>` : ''}`;
   };
 
   const manager = can.manage(me);
@@ -109,6 +112,7 @@ export function myWorkView({ state, me }) {
         <div class="tc-meta">${next.role ? roleChip(next.role) : ''} ${dueLabel(next)}
           ${safeUrl(next.link) ? `<a class="link small" href="${esc(safeUrl(next.link))}" target="_blank" rel="noopener" onclick="event.stopPropagation()">Open file ↗</a>` : ''}</div>
       </div>
+      ${hasBlocker(next) ? `<div class="focus-ask">${blockerNote(next, state.users, true)}</div>` : needsPrompt(next, me.id, t) ? `<div class="focus-ask">${overduePrompt(next)}</div>` : ''}
       <div class="tc-actions">
         ${next.status === 'inprogress' ? '' : `<button class="btn btn-ghost" data-action="task.start" data-id="${next.id}">Start</button>`}
         <button class="btn btn-done" data-action="task.done" data-id="${next.id}">${icon('check', 16)} Mark done</button>

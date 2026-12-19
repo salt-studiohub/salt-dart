@@ -7,6 +7,8 @@ import { indexById, isBlocked, isFinished, isLive } from '../domain/tasks.js';
 import { fmtLong, nextWorkday, today, workdaysBetween } from '../domain/dates.js';
 import { ROLES } from '../domain/templates.js';
 import { celebrate } from './effects.js';
+import { blockerNote } from './blockerUi.js';
+import { hasBlocker } from '../domain/blockers.js';
 
 /**
  * One drawer for every kind of task:
@@ -56,7 +58,9 @@ export function taskDrawer(state, me) {
 
     ${!isNew ? `<div class="drawer-status">${statusPill(task)} ${dueLabel(task)}
       ${blocked ? `<p class="waiting">Waiting for ${(task.dependsOn || []).map((id) => byId.get(id)).filter((p) => p && !isFinished(p)).map((p) => `<b>${esc(p.title)}</b>`).join(', ')}</p>` : ''}
+      ${hasBlocker(task) ? blockerNote(task, state.users, editable) : ''}
       ${editable ? `<div class="status-btns">
+        ${!isFinished(task) && !task.blocker ? `<button class="btn btn-ghost" data-action="blocker.open" data-id="${task.id}">${icon('flag', 14)} Report a blocker</button>` : ''}
         ${task.status !== 'inprogress' && !isFinished(task) ? `<button class="btn btn-ghost" data-action="task.start" data-id="${task.id}">Start</button>` : ''}
         ${!isFinished(task) ? `<button class="btn btn-done" data-action="task.done" data-id="${task.id}">${icon('check', 16)} Mark done</button>` : `<button class="btn btn-ghost" data-action="task.reopen" data-id="${task.id}">Reopen</button>`}
         ${manager && !solo && !isFinished(task) ? `<button class="btn btn-ghost" data-action="task.skip" data-id="${task.id}">Skip</button>` : ''}

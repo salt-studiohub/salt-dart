@@ -59,7 +59,7 @@ function mePanel(me) {
 }
 
 function bellPanel(mine, state, me) {
-  const typeIcon = { ready: icon('play', 16), moved: icon('calendar', 16), assigned: icon('user', 16), done: icon('check', 16), message: icon('chat', 16) };
+  const typeIcon = { ready: icon('play', 16), moved: icon('calendar', 16), assigned: icon('user', 16), done: icon('check', 16), message: icon('chat', 16), blocker: icon('clock', 16) };
   return `
   <div class="bell-panel" role="dialog" aria-label="Notifications">
     <div class="bp-head"><b>Notifications</b>

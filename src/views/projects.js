@@ -5,6 +5,7 @@ import { healthRules, projectHealth, milestoneProgress } from '../domain/progres
 import { indexById, isBlocked, isFinished, isLive, isOverdue } from '../domain/tasks.js';
 import { diffDays, fmtShort, today } from '../domain/dates.js';
 import { addMilestone, addModule, duplicateMilestoneById, removeMilestones, renameMilestone, renameModule, saveProjectTeam } from '../services.js';
+import { hasBlocker } from '../domain/blockers.js';
 import { shortName } from '../domain/names.js';
 import { teamChanges, teamOf, cleanTeam } from '../domain/team.js';
 import { toast } from '../ui.js';
@@ -100,6 +101,7 @@ export function projectView({ state, me, route }) {
   const byId = indexById(state.tasks);
   const h = projectHealth(tasks, t, healthRules(state.settings));
   const HEALTH_LABELS = { 'on-track': 'On track', 'at-risk': 'At risk', behind: 'Behind', complete: 'Complete', 'not-started': 'Not started' };
+  const nReported = tasks.filter(hasBlocker).length;
   const planned = tasks.length ? Math.round((tasks.filter((x) => x.baseDue && x.baseDue <= t).length / tasks.length) * 100) : 0;
 
   const members = teamOf(project);
@@ -119,7 +121,7 @@ export function projectView({ state, me, route }) {
     all: () => true,
     mine: (x) => x.assigneeId === me.id && !isFinished(x),
     overdue: (x) => isOverdue(x, t),
-    blocked: (x) => !isFinished(x) && isBlocked(x, byId),
+    blocked: (x) => !isFinished(x) && (isBlocked(x, byId) || hasBlocker(x)),
   };
   const match = matchers[filterKey];
   const filtering = filterKey !== 'all';
@@ -144,7 +146,7 @@ export function projectView({ state, me, route }) {
     return `
     <li class="trow s-${x.status} ${blocked ? 'is-blocked' : ''}" data-action="task.open" data-id="${x.id}" tabindex="0" role="button">
       <span class="check ${x.status}" aria-hidden="true">${x.status === 'done' ? icon('check', 14) : x.status === 'inprogress' ? icon('half', 14) : x.status === 'skip' ? icon('minus', 14) : ''}</span>
-      <span class="ttitle">${esc(x.title)}${deps.length ? `<small class="waiting-on">${icon('clock', 12)} Waiting on ${esc(deps[0].title)}${deps.length > 1 ? ` +${deps.length - 1}` : ''}</small>` : ''}</span>
+      <span class="ttitle">${esc(x.title)}${hasBlocker(x) ? `<small class="waiting-on is-flag">${icon('flag', 12)} Blocked: ${esc(x.blocker.reason)}</small>` : ''}${deps.length ? `<small class="waiting-on">${icon('clock', 12)} Waiting on ${esc(deps[0].title)}${deps.length > 1 ? ` +${deps.length - 1}` : ''}</small>` : ''}</span>
       <span class="tassignee">${avatar(u, 24)}<span class="small">${esc(u ? shortName(u.name) : 'Unassigned')}</span></span>
       ${dueLabel(x)}
     </li>`;
@@ -212,6 +214,7 @@ export function projectView({ state, me, route }) {
       <div class="pstats">
         <div class="pstat"><b>${h.pct}%</b><span>done · ${h.finished} of ${h.total} tasks</span></div>
         <div class="pstat ${h.overdue ? 'is-bad' : ''}"><b>${h.overdue}</b><span>overdue</span></div>
+        ${nReported ? `<div class="pstat is-bad"><b>${nReported}</b><span>reported blocker${nReported === 1 ? '' : 's'}</span></div>` : ''}
         <div class="pstat ${h.slip > 0 ? 'is-warn' : ''}"><b>${fmtShort(h.forecastEnd)}</b><span>forecast finish · ${h.slip > 0 ? `${h.slip}d past the ${fmtShort(h.baselineEnd)} target` : `target ${fmtShort(h.baselineEnd)}`}</span></div>
         <span class="health big h-${h.status}">${HEALTH_LABELS[h.status]}</span>
       </div>
