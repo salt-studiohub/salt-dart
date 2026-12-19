@@ -972,3 +972,13 @@ input[aria-invalid="true"] { border-color: var(--red-deep); box-shadow: 0 0 0 3p
 @media (max-width: 560px) { .pstat { flex: 1 1 calc(50% - 10px); min-width: 0; } .health.big { margin-left: 0; } }
 .pstats { margin-top: 16px; }
 .nu-row .due { font-family: var(--body); font-size: 13px; font-variant-numeric: tabular-nums; }
+
+/* Project page: compact header that appears once the big one scrolls away */
+.pmini { position: fixed; left: 0; right: 0; z-index: 19; background: var(--glass, var(--card)); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-bottom: 1px solid var(--line); box-shadow: var(--shadow-sm); cursor: pointer; transform: translateY(-110%); opacity: 0; pointer-events: none; transition: transform .18s ease, opacity .18s ease; }
+.pmini.show { transform: none; opacity: 1; pointer-events: auto; }
+.pmini-in { max-width: 764px; margin: 0 auto; padding: 8px 20px; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.pmini-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+.pmini-meta { font-size: 13px; font-weight: 600; color: var(--ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; } .pmini-meta em { font-style: normal; color: #d63a35; }
+.pmini .health { font-size: 12px; padding: 2px 10px; flex: none; }
+.pmini-bar { display: block; height: 3px; background: var(--red-soft); } .pmini-bar u { display: block; height: 100%; background: var(--red); }
+@media (prefers-reduced-motion: reduce) { .pmini { transition: none; } }
