@@ -199,6 +199,12 @@ export function projectView({ state, me, route }) {
 
   return `
   <section class="page narrow-ish">
+    <div class="pmini" id="pmini" role="button" tabindex="0" data-action="pd.top" aria-label="${esc(project.name)}: ${h.pct}% done, ${HEALTH_LABELS[h.status]}. Back to top">
+      <div class="pmini-in"><b class="pmini-name">${esc(project.name)}</b>
+        <span class="pmini-meta">${h.pct}%${h.overdue ? ` · <em>${h.overdue} overdue</em>` : ''}</span>
+        <span class="health h-${h.status}">${HEALTH_LABELS[h.status]}</span></div>
+      <i class="pmini-bar"><u style="width:${h.pct}%"></u></i>
+    </div>
     <a class="back" href="#/projects">${icon('arrow-left', 16)} All projects</a>
     <header class="project-head">
       <p class="eyebrow">${esc([project.code, project.kind].filter(Boolean).join(' · '))}</p>
@@ -227,7 +233,23 @@ export function projectView({ state, me, route }) {
   </section>`;
 }
 
+/** Show the compact header once the full one has scrolled up under the top bar. */
+function syncMini() {
+  const m = document.getElementById('pmini'), head = document.querySelector('.project-head');
+  if (!m || !head) return;
+  const bar = document.querySelector('.topbar');
+  const top = bar ? bar.getBoundingClientRect().bottom : 0;
+  m.style.top = `${Math.max(0, top)}px`;
+  m.classList.toggle('show', head.getBoundingClientRect().bottom < top + 6);
+}
+let miniQueued = false;
+const queueMini = () => { if (miniQueued) return; miniQueued = true; requestAnimationFrame(() => { miniQueued = false; syncMini(); }); };
+window.addEventListener('scroll', queueMini, { passive: true });
+window.addEventListener('resize', queueMini);
+new MutationObserver(queueMini).observe(document.body, { childList: true, subtree: true }); // after every redraw
+
 Object.assign(actions, {
+  'pd.top': () => window.scrollTo({ top: 0, behavior: 'smooth' }),
   'pd.filter': ({ f, p }) => { ui.pdFilter = f; ui.pdFilterFor = p; rerender(); },
   'fold.doneMs': () => { ui.foldDoneMs = !ui.foldDoneMs; rerender(); },
   'kind.filter': ({ kind }) => { ui.kindFilter = kind; rerender(); },
