@@ -2,13 +2,14 @@ import { avatar, dueLabel, esc, roleChip } from '../ui.js';
 import { safeUrl } from '../domain/links.js';
 import { icon } from './icons.js';
 import { blockers, isBlocked } from '../domain/tasks.js';
+import { shortName } from '../domain/names.js';
 import { fmtShort } from '../domain/dates.js';
 
 /** Label for a standalone task: personal, or who handed it over. */
 export function soloLabel(task, ctx) {
   if (!task.createdBy || task.createdBy === task.assigneeId) return 'Personal task';
   const by = ctx.users.find((u) => u.id === task.createdBy);
-  return `Task from ${by ? by.name.split(' ')[0] : 'a supervisor'}`;
+  return `Task from ${by ? shortName(by.name) : 'a supervisor'}`;
 }
 
 /** Card used on My Work. `ctx` = { byId, users, projects, milestones, me } */
@@ -22,7 +23,7 @@ export function taskCard(task, ctx) {
   if (blocked) {
     const first = waits[0];
     const who = ctx.users.find((u) => u.id === first.assigneeId);
-    waiting = `<div class="waiting">${icon('clock', 14)}<span>Waiting for <b>${esc(first.title)}</b>${who ? ` · ${esc(who.name.split(' ')[0])}` : ''}${waits.length > 1 ? ` +${waits.length - 1} more` : ''}</span></div>`;
+    waiting = `<div class="waiting">${icon('clock', 14)}<span>Waiting for <b>${esc(first.title)}</b>${who ? ` · ${esc(shortName(who.name))}` : ''}${waits.length > 1 ? ` +${waits.length - 1} more` : ''}</span></div>`;
   }
 
   const buttons = blocked
