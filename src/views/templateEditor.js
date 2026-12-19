@@ -153,11 +153,13 @@ function taskRows(d, w) {
     <div class="trow-e ${m === 'par' ? 'is-par' : ''}" data-dl="t:${esc(w.id)}" data-k="t" data-w="${esc(w.id)}" data-di="${i}">
       <span class="tmark">${grip('task')}</span>
       <input class="in grow" data-e="title" data-k="t" ${attrs} value="${esc(t.title)}" placeholder="Task name" aria-label="Task name">
+      <span class="tmeta">
       <select class="rolesel" title="Role (N/A when roles don't apply)" style="--c:${ROLES[t.role]?.color || '#8a96a3'}" data-e="role" data-k="t" ${attrs} aria-label="Role">${roleOptions(t.role)}</select>
       <span class="tshare">${others ? `<span class="shared" title="This task template is also used in ${others} other milestone${others > 1 ? 's' : ''}. Edits change them all.">${icon('copy', 12)} ${others}</span><button type="button" class="linkish" data-action="tpl.copy" data-k="t" ${attrs} title="Give this milestone its own copy of this task">copy</button>` : ''}</span>
       <span class="days"><input class="in" type="number" min="0" max="60" data-e="workDays" data-k="t" ${attrs} value="${t.workDays}" aria-label="Workdays"><small>d</small></span>
       ${modeSel(w.tasks, i, L.task, `data-k="t" ${attrs}`)}
       <button type="button" class="icon-btn pen ${open ? 'on' : ''}" data-action="tpl.more" data-key="${esc(w.id)}:${esc(t.key)}" aria-label="Edit task details" title="Edit task details" aria-expanded="${!!open}">${icon('pencil', 14)}</button>
+      </span>
       ${tools('t', i, w.tasks.length, `data-w="${esc(w.id)}"`)}
       ${open ? taskPanel(w, t, i, attrs, others) : ''}
     </div>`;
