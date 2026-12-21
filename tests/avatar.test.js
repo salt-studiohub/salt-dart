@@ -28,3 +28,13 @@ test('different choices give different pictures; the same choices are cached', (
 test('shuffle always makes a valid avatar', () => {
   for (let i = 0; i < 40; i++) assert.ok(cleanAvatar(randomAvatar()));
 });
+
+test('hair colour changes the picture, for hair of every kind, and the face stays black', () => {
+  const dec = (a) => decodeURIComponent(avatarSrc(a).split(',')[1]);
+  for (const head of ['long', 'afro', 'bangs', 'bun', 'flatTop']) {
+    const a = dec({ ...DEFAULT_AVATAR, head, hairColor: PARTS.hairColor[0] }), b = dec({ ...DEFAULT_AVATAR, head, hairColor: PARTS.hairColor[4] });
+    assert.notEqual(a, b, head);
+    assert.ok(b.includes(`#${PARTS.hairColor[4]}`));
+  }
+  assert.ok(dec({ ...DEFAULT_AVATAR, hairColor: PARTS.hairColor[4] }).includes('fill="#000"')); // eyes and mouth keep their ink
+});

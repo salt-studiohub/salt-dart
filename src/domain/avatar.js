@@ -9,11 +9,14 @@ const list = (k) => props[k].items.enum || props[k].default; // shapes list thei
 
 export const PARTS = {
   head: list('head'), face: list('face'), facialHair: list('facialHair'), accessories: list('accessories'),
-  skinColor: list('skinColor'), headContrastColor: list('headContrastColor'), clothingColor: list('clothingColor'),
+  skinColor: list('skinColor'),
+  // The library only draws hair in black (its "contrast colour" tints little accents), so hair colour is applied by tinting the head drawing.
+  hairColor: ['2c1b18', '4a312c', '724133', 'a55728', 'c93305', 'd6b370', 'ecdcbf', 'bfc5cc', 'f59797', 'c0aede', '8fa7df', '78e185'],
+  clothingColor: list('clothingColor'),
   backgroundColor: ['b6e3f4', 'c0aede', 'd1d4f9', 'ffd5dc', 'ffdfbf', 'c1efd1', 'fde68a', 'e2e8f0'],
 };
 const OPTIONAL = ['facialHair', 'accessories']; // may be empty: "none"
-const REQUIRED = ['head', 'face', 'skinColor', 'headContrastColor', 'clothingColor', 'backgroundColor'];
+const REQUIRED = ['head', 'face', 'skinColor', 'hairColor', 'clothingColor', 'backgroundColor'];
 
 /** Keep only known fields with allowed values. Returns null when there is nothing usable (use initials instead). */
 export function cleanAvatar(a) {
@@ -27,16 +30,33 @@ export function cleanAvatar(a) {
 const pick = (arr, r) => arr[Math.floor(r() * arr.length) % arr.length];
 /** Missing colours get sensible defaults so a half-filled avatar still draws. */
 function fill(a) {
-  return { skinColor: PARTS.skinColor[1], headContrastColor: PARTS.headContrastColor[0], clothingColor: PARTS.clothingColor[5], backgroundColor: PARTS.backgroundColor[0], ...a };
+  return { skinColor: PARTS.skinColor[1], hairColor: PARTS.hairColor[0], clothingColor: PARTS.clothingColor[5], backgroundColor: PARTS.backgroundColor[0], ...a };
 }
 
 export const randomAvatar = (r = Math.random) => ({
   head: pick(PARTS.head, r), face: pick(PARTS.face, r),
   facialHair: r() < 0.25 ? pick(PARTS.facialHair, r) : null, accessories: r() < 0.25 ? pick(PARTS.accessories, r) : null,
-  skinColor: pick(PARTS.skinColor, r), headContrastColor: pick(PARTS.headContrastColor, r), clothingColor: pick(PARTS.clothingColor, r), backgroundColor: pick(PARTS.backgroundColor, r),
+  skinColor: pick(PARTS.skinColor, r), hairColor: pick(PARTS.hairColor, r), clothingColor: pick(PARTS.clothingColor, r), backgroundColor: pick(PARTS.backgroundColor, r),
 });
 
 export const DEFAULT_AVATAR = fill({ head: 'bangs', face: 'smile', facialHair: null, accessories: null });
+
+/**
+ * The head is the first group with a matrix transform (the face parts that follow use translate). Its black ink is the hair,
+ * in whatever shape the style nests it, so find the group's end by counting <g> and </g>, then tint the black inside it.
+ */
+function tintHair(svg, hex) {
+  const start = svg.indexOf('<g transform="matrix(');
+  if (start < 0) return svg;
+  let depth = 0, end = -1;
+  for (const m of svg.slice(start).matchAll(/<g[\s>]|<\/g>/g)) {
+    depth += m[0] === '</g>' ? -1 : 1;
+    if (depth === 0) { end = start + m.index + 4; break; }
+  }
+  if (end < 0) return svg;
+  const head = svg.slice(start, end).replace(/fill="#000"/g, `fill="#${hex}"`);
+  return svg.slice(0, start) + head + svg.slice(end);
+}
 
 const cache = new Map();
 /** The picture as a data: address you can put in <img src>. Cached, because the same avatar is drawn many times a screen. */
@@ -46,12 +66,12 @@ export function avatarSrc(a) {
   if (!cache.has(key)) {
     const svg = createAvatar(peeps, {
       seed: 'dart', size: 96, radius: 0, backgroundColor: [c.backgroundColor],
-      head: [c.head], face: [c.face], skinColor: [c.skinColor], headContrastColor: [c.headContrastColor], clothingColor: [c.clothingColor],
+      head: [c.head], face: [c.face], skinColor: [c.skinColor], headContrastColor: [c.hairColor], clothingColor: [c.clothingColor],
       facialHair: c.facialHair ? [c.facialHair] : undefined, facialHairProbability: c.facialHair ? 100 : 0,
       accessories: c.accessories ? [c.accessories] : undefined, accessoriesProbability: c.accessories ? 100 : 0,
       maskProbability: 0,
     }).toString();
-    cache.set(key, `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`);
+    cache.set(key, `data:image/svg+xml;charset=utf-8,${encodeURIComponent(tintHair(svg, c.hairColor))}`);
   }
   return cache.get(key);
 }

@@ -11,7 +11,7 @@ const TABS = [
   { k: 'facialHair', label: 'Beard', kind: 'shape', none: 'None' },
   { k: 'accessories', label: 'Glasses', kind: 'shape', none: 'None' },
   { k: 'skinColor', label: 'Skin', kind: 'color' },
-  { k: 'headContrastColor', label: 'Hair colour', kind: 'color' },
+  { k: 'hairColor', label: 'Hair colour', kind: 'color' },
   { k: 'clothingColor', label: 'Top', kind: 'color' },
   { k: 'backgroundColor', label: 'Background', kind: 'color' },
 ];
