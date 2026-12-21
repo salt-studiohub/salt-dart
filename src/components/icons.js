@@ -23,6 +23,7 @@ const P = {
   lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>',
   download: '<path d="M12 4v11M7.500 10.500L12 15l4.500-4.500M5 19h14"/>',
   upload: '<path d="M12 16V5M7.500 9.500L12 5l4.500 4.500M5 19h14"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
   pencil: '<path d="M4 20l1-4L16.500 4.500a2 2 0 012.800 0l.2.2a2 2 0 010 2.800L8 19l-4 1z"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',

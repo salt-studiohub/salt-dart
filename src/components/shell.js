@@ -27,6 +27,7 @@ export function shell({ state, me, route, body, extras }) {
       ${NAV.filter((n) => n.show(me)).map((n) => `<a href="#/${n.id}" title="${n.label}" aria-label="${n.label}" class="${route.name === n.id || (n.id === 'projects' && route.name === 'project') ? 'active' : ''}">${icon(n.icon)}<span class="nl">${n.label}</span>${n.id === 'people' && unreadMsgs ? `<span class="nav-dot">${unreadMsgs}</span>` : ''}</a>`).join('')}
     </nav>
     <div class="top-right">
+      <button class="icon-btn" data-action="search.open" title="Search (press /)" aria-label="Search">${icon('search', 20)}</button>
       ${themePicker()}
       <button class="icon-btn sound" data-action="sound.toggle" title="${ui.sound ? 'Mute sounds' : 'Unmute sounds'}" aria-label="Toggle sound">${icon(ui.sound ? 'bell' : 'bell-off', 20)}</button>
       <div class="bell-wrap">
