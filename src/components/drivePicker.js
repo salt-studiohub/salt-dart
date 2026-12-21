@@ -5,7 +5,7 @@ import { firebaseConfig } from '../firebase.js';
 // "Choose from Google Drive": Google's own file picker. It needs two public values (set as GitHub variables, see docs/DRIVE.md):
 //   VITE_GOOGLE_CLIENT_ID  an OAuth web client ID      VITE_GOOGLE_API_KEY  an API key restricted to this site
 // Without them the button is simply not shown and people paste links as before. The scope is drive.file: DART only ever
-// sees the files a person picks, never the rest of their Drive.
+// sees the files a person picks, never the rest of their Drive. Shared drives are included for the drives they belong to.
 const env = import.meta.env || {};
 const CLIENT_ID = env.VITE_GOOGLE_CLIENT_ID || '', API_KEY = env.VITE_GOOGLE_API_KEY || '';
 const APP_ID = env.VITE_GOOGLE_APP_ID || firebaseConfig.messagingSenderId; // the Google Cloud project number
@@ -43,8 +43,10 @@ const pick = async (el) => {
     await prepare();
     const t = await getToken();
     const g = window.google.picker;
-    const view = new g.DocsView().setIncludeFolders(true).setSelectFolderEnabled(true);
-    new g.PickerBuilder().addView(view).addView(new g.DocsUploadView())
+    // My Drive and shared drives in one view (people only see the shared drives they belong to), plus "Shared with me".
+    const mine = new g.DocsView().setIncludeFolders(true).setSelectFolderEnabled(true).setEnableDrives(true);
+    const shared = new g.DocsView().setIncludeFolders(true).setSelectFolderEnabled(true).setOwnedByMe(false);
+    new g.PickerBuilder().enableFeature(g.Feature.SUPPORT_DRIVES).addView(mine).addView(shared).addView(new g.DocsUploadView())
       .setOAuthToken(t).setDeveloperKey(API_KEY).setAppId(APP_ID).setTitle('Choose a file or folder')
       .setCallback((d) => {
         if (d.action !== g.Action.PICKED || !d.docs?.[0] || !field) return;
