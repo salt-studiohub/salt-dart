@@ -1,3 +1,4 @@
+import { callName } from './names.js';
 // Team messages: pure logic. One message = one person to one person.
 // Threads are not stored; a thread is just "every message between A and B".
 
@@ -39,7 +40,7 @@ export function buildMessage({ from, to, text, ref = null, now = Date.now(), idF
     message: { id, fromId: from.id, toId: to.id, text: body, createdAt: now, read: false, ...(tag ? { ref: tag } : {}) },
     notification: {
       id: idFn('n'), userId: to.id, type: 'message', taskId: null, projectId: null, fromId: from.id,
-      text: `${from.name.split(' ')[0]}: ${body.length > 70 ? `${body.slice(0, 67)}…` : body}`,
+      text: `${callName(from)}: ${body.length > 70 ? `${body.slice(0, 67)}…` : body}`,
       createdAt: now, read: false, emailed: true, // in-app only; chat is not emailed
     },
   };
@@ -72,7 +73,7 @@ export function buildGroupMessage({ from, group, text, ref = null, now = Date.no
     message: { id: idFn('m'), groupId: group.id, fromId: from.id, text: body, createdAt: now, readBy: [from.id], ...(tag ? { ref: tag } : {}) },
     notifications: group.memberIds.filter((id) => id !== from.id).map((userId) => ({
       id: idFn('n'), userId, type: 'message', taskId: null, projectId: null, fromId: from.id, groupId: group.id,
-      text: `${group.name} · ${from.name.split(' ')[0]}: ${preview}`, createdAt: now, read: false, emailed: true,
+      text: `${group.name} · ${callName(from)}: ${preview}`, createdAt: now, read: false, emailed: true,
     })),
   };
 }

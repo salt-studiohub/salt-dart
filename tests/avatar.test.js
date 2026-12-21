@@ -59,3 +59,19 @@ test('shirt patterns draw over the shirt in the chosen colour, below the outline
   assert.equal(cleanAvatar({ ...DEFAULT_AVATAR, pattern: 'nope' }).pattern, null);
   assert.equal(cleanAvatar({ ...DEFAULT_AVATAR, pattern: 'dots', patternColor: 'zzzzzz' }).patternColor, 'ffffff');
 });
+
+import { callName, cleanNickname } from '../src/domain/names.js';
+test('a nickname, when set, is what people are called; otherwise the short name', () => {
+  assert.equal(callName({ name: 'Ina Cruz' }), 'Ina');
+  assert.equal(callName({ name: 'Dr. Vega' }), 'Dr. Vega');
+  assert.equal(callName({ name: 'Ina Cruz', nickname: 'Inay' }), 'Inay');
+  assert.equal(callName({ name: 'Ina Cruz', nickname: '   ' }), 'Ina');
+  assert.equal(callName(null), '');
+});
+
+test('nicknames are plain, short text', () => {
+  assert.equal(cleanNickname('  Mara   J  '), 'Mara J');
+  assert.equal(cleanNickname('<b>Hi</b>'), 'bHi/b');
+  assert.equal(cleanNickname('x'.repeat(60)).length, 24);
+  assert.equal(cleanNickname(undefined), '');
+});

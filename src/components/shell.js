@@ -1,3 +1,4 @@
+import { callName } from '../domain/names.js';
 import { themePicker } from '../theme.js';
 import { actions, avatar, can, esc, rerender, timeAgo, toast, ui } from '../ui.js';
 import { icon, logoMark } from './icons.js';
@@ -34,7 +35,7 @@ export function shell({ state, me, route, body, extras }) {
         <button class="icon-btn bell" data-action="bell.toggle" aria-label="Notifications" aria-expanded="${ui.bellOpen}">${icon('mail', 20)}${unread ? `<span class="badge">${unread}</span>` : ''}</button>
         ${ui.bellOpen ? bellPanel(mine, state, me) : ''}
       </div>
-      <div class="me"><div class="me-wrap"><button class="me-btn" data-action="me.toggle" aria-label="Account menu" aria-expanded="${ui.meOpen}" aria-haspopup="true">${avatar(me, 30)}</button>${ui.meOpen ? mePanel(me) : ''}</div><div class="me-text"><b>${esc(me.name.split(' ')[0])}</b><span>${esc(me.roleType)} · ${esc(me.permission)}</span></div>
+      <div class="me"><div class="me-wrap"><button class="me-btn" data-action="me.toggle" aria-label="Account menu" aria-expanded="${ui.meOpen}" aria-haspopup="true">${avatar(me, 30)}</button>${ui.meOpen ? mePanel(me) : ''}</div><div class="me-text"><b>${esc(callName(me))}</b><span>${esc(me.roleType)} · ${esc(me.permission)}</span></div>
         <button class="btn btn-ghost small-btn" data-action="signout">Sign out</button></div>
     </div>
   </header>

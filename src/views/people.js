@@ -1,3 +1,4 @@
+import { callName } from '../domain/names.js';
 import { actions, avatar, changes, esc, inputs, rerender, roleChip, toast, ui } from '../ui.js';
 import { data } from '../data/index.js';
 import { currentUser } from '../session.js';
@@ -22,7 +23,7 @@ export function peopleView({ state, me }) {
     return `
     <li class="person ${unread ? 'has-unread' : ''}">
       ${avatar(u, 38)}
-      <div class="pmain"><span class="pname">${esc(u.name)}${online.has(u.id) ? '<span class="dot-on" title="Online now"></span>' : ''} ${roleChip(u.roleType)}</span>
+      <div class="pmain"><span class="pname">${esc(u.name)}${u.nickname ? ` <span class="nick">“${esc(u.nickname)}”</span>` : ''}${online.has(u.id) ? '<span class="dot-on" title="Online now"></span>' : ''} ${roleChip(u.roleType)}</span>
         <span class="psub">${last ? `${last.fromId === me.id ? 'You: ' : ''}${esc(last.text)}` : `${esc(ROLES[u.roleType]?.label || u.roleType)} · ${open(u.id) || 'no'} open ${open(u.id) === 1 ? 'task' : 'tasks'}`}</span></div>
       ${last ? `<span class="muted small ptime">${timeAgo(last.createdAt)}</span>` : ''}
       <button class="btn ${unread ? 'btn-primary' : ''} small-btn" data-action="chat.open" data-id="${u.id}">${icon('chat', 14)} ${unread ? `${unread} new` : 'Message'}</button>
@@ -37,7 +38,7 @@ export function peopleView({ state, me }) {
     <li class="person ${unread ? 'has-unread' : ''}">
       <span class="avstack">${members.slice(0, 3).map((u) => avatar(u, 28)).join('')}</span>
       <div class="pmain"><span class="pname">${esc(g.name)} <span class="muted small">${members.length} people</span></span>
-        <span class="psub">${last ? `${last.fromId === me.id ? 'You' : esc(who?.name.split(' ')[0] || '')}: ${esc(last.text)}` : 'No messages yet'}</span></div>
+        <span class="psub">${last ? `${last.fromId === me.id ? 'You' : esc(callName(who) || '')}: ${esc(last.text)}` : 'No messages yet'}</span></div>
       ${last ? `<span class="muted small ptime">${timeAgo(last.createdAt)}</span>` : ''}
       <button class="btn ${unread ? 'btn-primary' : ''} small-btn" data-action="group.open" data-id="${g.id}">${icon('chat', 14)} ${unread ? `${unread} new` : 'Open'}</button>
     </li>`;
@@ -192,7 +193,7 @@ function chatDrawer(state, otherId) {
   const other = state.users.find((u) => u.id === otherId);
   if (!other) return '';
   const msgs = threadBetween(state.messages, me.id, otherId);
-  const first = other.name.split(' ')[0];
+  const first = callName(other);
   return `
   <div class="overlay" data-action="modal.close"></div>
   <aside class="drawer chat" role="dialog" aria-label="Chat with ${esc(other.name)}">
@@ -222,12 +223,12 @@ function groupDrawer(state, gid) {
   <div class="overlay" data-action="modal.close"></div>
   <aside class="drawer chat" role="dialog" aria-label="Group chat ${esc(g.name)}">
     <header><div class="chat-who"><span class="avstack">${members.slice(0, 3).map((u) => avatar(u, 30)).join('')}</span><div><h2>${esc(g.name)}</h2>
-      <span class="muted small">${esc(members.map((u) => u.id === me.id ? 'You' : u.name.split(' ')[0]).join(', '))}</span></div></div>
+      <span class="muted small">${esc(members.map((u) => u.id === me.id ? 'You' : callName(u)).join(', '))}</span></div></div>
       <span class="chat-tools"><button class="btn btn-ghost small-btn" data-action="group.edit" data-id="${g.id}">Members</button>
       <button class="icon-btn" data-action="modal.close" aria-label="Close">${icon('close')}</button></span></header>
     <div class="bubbles" id="bubbles">
       ${msgs.length ? msgs.map((m) => { const u = state.users.find((x) => x.id === m.fromId); const mine = m.fromId === me.id;
-        return `<div class="bubble ${mine ? 'mine' : 'theirs'}">${mine ? '' : `<b class="bwho">${esc(u?.name.split(' ')[0] || 'Someone')}</b>`}<span>${esc(m.text)}</span>${refLink(state, m.ref)}<small>${timeAgo(m.createdAt)}</small></div>`; }).join('')
+        return `<div class="bubble ${mine ? 'mine' : 'theirs'}">${mine ? '' : `<b class="bwho">${esc(callName(u) || 'Someone')}</b>`}<span>${esc(m.text)}</span>${refLink(state, m.ref)}<small>${timeAgo(m.createdAt)}</small></div>`; }).join('')
         : `<div class="empty">No messages yet. Say hello to the group.</div>`}
     </div>
     <div class="quick" aria-label="Quick messages">${QUICK.map((q, i) => `<button class="qchip" data-action="group.quick" data-i="${i}" data-id="${g.id}"><span>${q.emoji}</span> ${esc(q.text)}</button>`).join('')}</div>

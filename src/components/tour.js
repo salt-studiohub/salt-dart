@@ -6,7 +6,10 @@ import { currentUser } from '../session.js';
 // The layer is part of every redraw (like the search box); mountTour() places the ring and card after each one.
 const seen = (id) => { try { return localStorage.getItem(tourKey(id)) === '1'; } catch { return true; } };
 const markSeen = (id) => { try { localStorage.setItem(tourKey(id), '1'); } catch { /* private mode */ } };
-const demo = (import.meta.env || {}).VITE_DATA_ADAPTER === 'memory'; // the offline demo has many throwaway people: no auto-start
+// The offline demo has many throwaway people, so first-run pop-ups stay off there (VITE_FIRST_RUN=1 turns them on for testing).
+const envv = import.meta.env || {};
+export const firstRunOff = envv.VITE_DATA_ADAPTER === 'memory' && !envv.VITE_FIRST_RUN;
+const demo = firstRunOff;
 
 export function tourLayer(me, route) {
   if (ui.tour === undefined && !demo && route.name === 'my-work' && !ui.modal && !seen(me.id)) ui.tour = { i: 0 };
