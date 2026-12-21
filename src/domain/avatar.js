@@ -13,9 +13,10 @@ export const PARTS = {
   // The library only draws hair in black (its "contrast colour" tints little accents), so hair colour is applied by tinting the head drawing.
   hairColor: ['2c1b18', '4a312c', '724133', 'a55728', 'c93305', 'd6b370', 'ecdcbf', 'bfc5cc', 'f59797', 'c0aede', '8fa7df', '78e185'],
   clothingColor: ['e78276', 'c0392b', 'e67e22', 'ffcf77', 'fdea6b', '78e185', '16a085', '9ddadb', '8fa7df', '3b5bdb', '8e44ad', 'e279c7', 'f5b7c5', 'ffffff', 'cbd2d9', '6d4c41', '4a5568', '2c3e50', '1f2933'],
+  pattern: ['stripes', 'vstripes', 'dots', 'checks', 'diagonal'],
   backgroundColor: ['b6e3f4', 'c0aede', 'd1d4f9', 'ffd5dc', 'ffdfbf', 'c1efd1', 'fde68a', 'e2e8f0'],
 };
-const OPTIONAL = ['facialHair', 'accessories']; // may be empty: "none"
+const OPTIONAL = ['facialHair', 'accessories', 'pattern']; // may be empty: "none"
 const REQUIRED = ['head', 'face', 'skinColor', 'hairColor', 'clothingColor', 'backgroundColor'];
 
 /** Keep only known fields with allowed values. Returns null when there is nothing usable (use initials instead). */
@@ -24,18 +25,19 @@ export function cleanAvatar(a) {
   const out = {};
   for (const k of REQUIRED) if (PARTS[k].includes(a[k])) out[k] = a[k];
   for (const k of OPTIONAL) out[k] = PARTS[k].includes(a[k]) ? a[k] : null;
+  if (PARTS.clothingColor.includes(a.patternColor)) out.patternColor = a.patternColor;
   return out.head && out.face ? fill(out) : null;
 }
 
 const pick = (arr, r) => arr[Math.floor(r() * arr.length) % arr.length];
 /** Missing colours get sensible defaults so a half-filled avatar still draws. */
 function fill(a) {
-  return { skinColor: 'edb98a', hairColor: PARTS.hairColor[0], clothingColor: '8fa7df', backgroundColor: PARTS.backgroundColor[0], ...a };
+  return { patternColor: 'ffffff', skinColor: 'edb98a', hairColor: PARTS.hairColor[0], clothingColor: '8fa7df', backgroundColor: PARTS.backgroundColor[0], ...a };
 }
 
 export const randomAvatar = (r = Math.random) => ({
   head: pick(PARTS.head, r), face: pick(PARTS.face, r),
-  facialHair: r() < 0.25 ? pick(PARTS.facialHair, r) : null, accessories: r() < 0.25 ? pick(PARTS.accessories, r) : null,
+  facialHair: r() < 0.25 ? pick(PARTS.facialHair, r) : null, pattern: r() < 0.3 ? pick(PARTS.pattern, r) : null, patternColor: pick(PARTS.clothingColor, r), accessories: r() < 0.25 ? pick(PARTS.accessories, r) : null,
   skinColor: pick(PARTS.skinColor, r), hairColor: pick(PARTS.hairColor, r), clothingColor: pick(PARTS.clothingColor, r), backgroundColor: pick(PARTS.backgroundColor, r),
 });
 
@@ -58,6 +60,24 @@ function tintHair(svg, hex) {
   return svg.slice(0, start) + head + svg.slice(end);
 }
 
+// ---- shirt patterns ----
+// Colour patterns laid over the library's own shirt and clipped to its outline, so they follow the neckline and shoulders.
+// They are inserted right after the shirt shape, which keeps the black outline drawn on top.
+const rows = (n, f) => Array.from({ length: n }, (_v, i) => f(i)).join('');
+const PATTERNS = {
+  stripes: (col) => rows(14, (i) => `<rect x="0" y="${560 + i * 40}" width="704" height="18" fill="#${col}"/>`),
+  vstripes: (col) => rows(18, (i) => `<rect x="${i * 40}" y="500" width="18" height="800" fill="#${col}"/>`),
+  dots: (col) => rows(14, (r) => rows(17, (k) => `<circle cx="${k * 44 + (r % 2) * 22}" cy="${580 + r * 40}" r="9" fill="#${col}"/>`)),
+  checks: (col) => `<g opacity=".6">${rows(14, (i) => `<rect x="0" y="${560 + i * 48}" width="704" height="22" fill="#${col}"/>`)}${rows(16, (i) => `<rect x="${i * 48}" y="500" width="22" height="800" fill="#${col}"/>`)}</g>`,
+  diagonal: (col) => `<g transform="rotate(-35 352 700)">${rows(30, (i) => `<rect x="-300" y="${200 + i * 40}" width="1300" height="16" fill="#${col}"/>`)}</g>`,
+};
+function addPattern(svg, c) {
+  const make = PATTERNS[c.pattern]; if (!make) return svg;
+  const m = svg.match(new RegExp(`<path d="([^"]+)" fill="#${c.clothingColor}"\\s*/>`, 'i'));
+  if (!m) return svg;
+  return svg.replace(m[0], `${m[0]}<clipPath id="shirt"><path d="${m[1]}"/></clipPath><g clip-path="url(#shirt)">${make(c.patternColor || 'ffffff')}</g>`);
+}
+
 const cache = new Map();
 /** The picture as a data: address you can put in <img src>. Cached, because the same avatar is drawn many times a screen. */
 export function avatarSrc(a) {
@@ -71,10 +91,12 @@ export function avatarSrc(a) {
       accessories: c.accessories ? [c.accessories] : undefined, accessoriesProbability: c.accessories ? 100 : 0,
       maskProbability: 0,
     }).toString();
-    cache.set(key, `data:image/svg+xml;charset=utf-8,${encodeURIComponent(tintHair(svg, c.hairColor))}`);
+    cache.set(key, `data:image/svg+xml;charset=utf-8,${encodeURIComponent(c.pattern ? addPattern(tintHair(svg, c.hairColor), c) : tintHair(svg, c.hairColor))}`);
   }
   return cache.get(key);
 }
 
 /** Nicer words for the picker tiles: "flatTopLong" -> "Flat top long". */
 export const labelOf = (v) => String(v).replace(/([a-z])([A-Z0-9])/g, '$1 $2').replace(/^./, (c) => c.toUpperCase());
+
+export const PATTERN_LABELS = { stripes: 'Stripes', vstripes: 'Vertical stripes', dots: 'Dots', checks: 'Checks', diagonal: 'Diagonal' };

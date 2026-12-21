@@ -2,7 +2,7 @@ import { actions, esc, rerender, toast, ui } from '../ui.js';
 import { icon } from './icons.js';
 import { currentUser } from '../session.js';
 import { saveAvatar } from '../services.js';
-import { DEFAULT_AVATAR, PARTS, avatarSrc, cleanAvatar, labelOf, randomAvatar } from '../domain/avatar.js';
+import { DEFAULT_AVATAR, PARTS, PATTERN_LABELS, avatarSrc, cleanAvatar, labelOf, randomAvatar } from '../domain/avatar.js';
 
 // "Make your avatar": a live preview and rows of small pictures to choose from (Open Peeps style).
 const TABS = [
@@ -13,6 +13,8 @@ const TABS = [
   { k: 'skinColor', label: 'Skin', kind: 'color' },
   { k: 'hairColor', label: 'Hair colour', kind: 'color' },
   { k: 'clothingColor', label: 'Top', kind: 'color' },
+  { k: 'pattern', label: 'Pattern', kind: 'shape', none: 'Plain' },
+  { k: 'patternColor', label: 'Pattern colour', kind: 'color', list: 'clothingColor' },
   { k: 'backgroundColor', label: 'Background', kind: 'color' },
 ];
 
@@ -21,9 +23,9 @@ export function avatarDialog() {
   const a = ui.avDraft || DEFAULT_AVATAR, tab = TABS.find((t) => t.k === ui.avTab) || TABS[0];
   const tiles = [
     ...(tab.none ? [`<button type="button" class="av-tile none ${a[tab.k] ? '' : 'on'}" data-action="av.set" data-k="${tab.k}" data-v="" title="${tab.none}">${icon('close', 18)}<small>${tab.none}</small></button>`] : []),
-    ...PARTS[tab.k].map((v) => tab.kind === 'color'
+    ...PARTS[tab.list || tab.k].map((v) => tab.kind === 'color'
       ? `<button type="button" class="av-tile swatch ${a[tab.k] === v ? 'on' : ''}" data-action="av.set" data-k="${tab.k}" data-v="${v}" style="--sw:#${v}" aria-label="${esc(v)}"></button>`
-      : `<button type="button" class="av-tile ${a[tab.k] === v ? 'on' : ''}" data-action="av.set" data-k="${tab.k}" data-v="${v}" title="${esc(labelOf(v))}"><img src="${avatarSrc({ ...a, [tab.k]: v })}" alt="${esc(labelOf(v))}" draggable="false"></button>`),
+      : `<button type="button" class="av-tile ${a[tab.k] === v ? 'on' : ''}" data-action="av.set" data-k="${tab.k}" data-v="${v}" title="${esc(PATTERN_LABELS[v] || labelOf(v))}"><img src="${avatarSrc({ ...a, [tab.k]: v })}" alt="${esc(PATTERN_LABELS[v] || labelOf(v))}" draggable="false"></button>`),
   ].join('');
   return `
   <div class="overlay" data-action="modal.close"></div>
