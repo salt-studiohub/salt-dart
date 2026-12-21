@@ -17,7 +17,7 @@ initializeApp();
 const db = getFirestore();
 
 // Where the functions run. Keep it the same region as the Firestore database (see docs/EMAIL.md).
-const REGION = 'us-central1';
+const REGION = 'asia-east1';
 
 const SMTP_HOST = defineString('SMTP_HOST');
 const SMTP_PORT = defineString('SMTP_PORT', { default: '587' });
