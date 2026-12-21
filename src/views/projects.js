@@ -165,7 +165,7 @@ export function projectView({ state, me, route }) {
     const p = milestoneProgress(tasks, m.id);
     const active = ts.some((x) => !isFinished(x) && !isBlocked(x, byId));
     return `
-    <details class="card ms" ${active || filtering ? 'open' : ''}>
+    <details class="card ms" data-ms="${m.id}" ${active || filtering ? 'open' : ''}>
       <summary>
         <span class="ms-title">${esc(inModule ? shortTitle(m) : m.title)}</span>
         <span class="ms-mini" title="${p.finished} of ${p.total} done"><i style="width:${p.pct}%"></i></span><span class="ms-count">${p.finished}/${p.total}</span>
