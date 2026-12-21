@@ -22,11 +22,12 @@ Cloud Functions need it. A tool this size normally stays inside the free monthly
 
 Firebase console → **Firestore Database** → the location is shown at the top (for example `nam5 (United States)` or `asia-southeast1`).
 
-The functions must run in the matching region. `functions/index.js` has `const REGION = 'us-central1'`, which matches `nam5`. If yours is different, change that line:
+The functions must run in the matching region. `functions/index.js` has `const REGION = 'asia-east1'`, which is the region this project's database uses. If yours is different, change that line:
 
 | Firestore location | `REGION` |
 |---|---|
 | `nam5` (United States) | `us-central1` |
+| `asia-east1` (Taiwan) | `asia-east1` |
 | `eur3` (Europe) | `europe-west1` |
 | `asia-southeast1` (Singapore) | `asia-southeast1` |
 
@@ -77,5 +78,5 @@ firebase deploy --only functions
 - **Weekends:** no recap on Saturday or Sunday. Right-away emails still go out.
 - **Time zone:** one for everyone, the `TIMEZONE` setting (default `Asia/Manila`).
 - **Wrong or no mail?** Check the logs first. Usual causes: wrong app password, a "from" address the SMTP account may not send as, or messages in spam.
-- **Switching it off:** `firebase functions:delete emailOnNotification dailyRecap --region us-central1` (use your region).
+- **Switching it off:** `firebase functions:delete emailOnNotification dailyRecap --region us-central1` (use your region, `asia-east1` for this project).
 - **Cost:** the recap job wakes every 15 minutes and reads the user list, and reads tasks only when someone's recap is due.
