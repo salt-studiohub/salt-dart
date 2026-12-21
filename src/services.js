@@ -397,8 +397,8 @@ export const markRead = async (ids) => {
   const list = data.getState().notifications.filter((n) => ids.includes(n.id) && !n.read).map((n) => ({ id: n.id, read: true }));
   if (list.length) await data.patch({ notifications: list });
 };
-export async function sendMessage(from, to, text) {
-  const built = buildMessage({ from, to, text });
+export async function sendMessage(from, to, text, ref = null) {
+  const built = buildMessage({ from, to, text, ref });
   if (!built) return null;
   await data.batch({ messages: [built.message], notifications: [built.notification] });
   return built.message;
@@ -417,8 +417,8 @@ export async function createGroup({ name, memberIds }, creator) {
   await data.put('groups', [group]);
   return group;
 }
-export async function sendGroupMessage(from, group, text) {
-  const built = buildGroupMessage({ from, group, text });
+export async function sendGroupMessage(from, group, text, ref = null) {
+  const built = buildGroupMessage({ from, group, text, ref });
   if (!built) return null;
   await data.batch({ messages: [built.message], notifications: built.notifications });
   return built.message;

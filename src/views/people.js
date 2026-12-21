@@ -8,6 +8,7 @@ import { timeAgo } from '../ui.js';
 import { can } from '../ui.js';
 import { ROLES } from '../domain/templates.js';
 import { isFinished, isLive } from '../domain/tasks.js';
+import { goHref, makeRef, resolveRef, searchRefs } from '../domain/tags.js';
 
 const PERMS = { admin: 'Admin', pm: 'PM', member: 'Member' };
 
@@ -159,6 +160,32 @@ inputs['user.add'] = async (form) => {
 
 export { roleChip };
 
+// ---------- tags: a message can point at a course, milestone or task ----------
+const REF_ICON = { project: 'projects', milestone: 'flag', task: 'check-circle' };
+const REF_NOUN = { project: 'Course', milestone: 'Milestone', task: 'Task' };
+
+/** The link inside a bubble. Shows today's name; if the item has been removed, says so instead of leading nowhere. */
+function refLink(state, ref) {
+  if (!ref) return '';
+  const now = resolveRef(state, ref);
+  if (!now) return `<span class="ref-link gone" title="This item was removed">${icon(REF_ICON[ref.type] || 'tag', 14)}<b>${esc(ref.label)}</b><i>removed</i></span>`;
+  return `<a class="ref-link" href="${goHref(now)}">${icon(REF_ICON[now.type], 14)}<b>${esc(now.label)}</b></a>`;
+}
+
+const pickRows = (state, q) => {
+  const rows = searchRefs(state, q);
+  if (!rows.length) return `<li class="tag-none">${q ? 'Nothing matches that.' : 'No courses yet.'}</li>`;
+  return rows.map((r) => `<li><button type="button" data-action="tag.pick" data-type="${r.type}" data-id="${esc(r.id)}">${icon(REF_ICON[r.type], 15)}<span><b>${esc(r.title)}</b><small>${REF_NOUN[r.type]}${r.sub ? ` · ${esc(r.sub)}` : ''}</small></span></button></li>`).join('');
+};
+
+/** The tag button, the picker and the staged chip that sit above the message box. */
+function tagBar(state) {
+  const staged = ui.chatTag;
+  return `${staged ? `<div class="tagchip">${icon(REF_ICON[staged.type], 14)}<span>${esc(staged.label)}</span><button type="button" data-action="tag.clear" aria-label="Remove tag">${icon('close', 12)}</button></div>` : ''}
+    ${ui.tagOpen ? `<div class="tag-picker"><input id="tag-q" type="search" placeholder="Find a course, milestone or task" autocomplete="off" value="${esc(ui.tagQ || '')}" aria-label="Find something to tag"><ul id="tag-results">${pickRows(state, ui.tagQ || '')}</ul></div>` : ''}`;
+}
+const tagBtn = () => `<button type="button" class="icon-btn tag-btn ${ui.tagOpen || ui.chatTag ? 'on' : ''}" data-action="tag.toggle" aria-label="Tag a course, milestone or task" title="Tag a course, milestone or task">${icon('tag', 17)}</button>`;
+
 // ---------- chat ----------
 function chatDrawer(state, otherId) {
   const me = currentUser();
@@ -172,13 +199,14 @@ function chatDrawer(state, otherId) {
     <header><div class="chat-who">${avatar(other, 38)}<div><h2>${esc(other.name)}</h2><span class="muted small">${esc(ROLES[other.roleType]?.label || other.roleType)}</span></div></div>
       <button class="icon-btn" data-action="modal.close" aria-label="Close">${icon('close')}</button></header>
     <div class="bubbles" id="bubbles">
-      ${msgs.length ? msgs.map((m) => `<div class="bubble ${m.fromId === me.id ? 'mine' : 'theirs'}"><span>${esc(m.text)}</span><small>${timeAgo(m.createdAt)}</small></div>`).join('')
+      ${msgs.length ? msgs.map((m) => `<div class="bubble ${m.fromId === me.id ? 'mine' : 'theirs'}"><span>${esc(m.text)}</span>${refLink(state, m.ref)}<small>${timeAgo(m.createdAt)}</small></div>`).join('')
         : `<div class="empty">No messages yet. Break the ice with one tap below.</div>`}
     </div>
     <div class="quick" aria-label="Quick messages">${QUICK.map((q, i) => `<button class="qchip" data-action="chat.quick" data-i="${i}" data-id="${otherId}"><span>${q.emoji}</span> ${esc(q.text)}</button>`).join('')}</div>
     <form class="chat-form" data-form="chat.send" data-id="${otherId}">
       <div class="emojis" role="group" aria-label="Emoji">${EMOJIS.map((e) => `<button type="button" class="emo" data-action="chat.emoji" data-e="${e}" aria-label="Insert ${e}">${e}</button>`).join('')}</div>
-      <div class="chat-row"><input name="text" placeholder="Message ${esc(first)}" maxlength="500" autocomplete="off" required>
+      ${tagBar(state)}
+      <div class="chat-row">${tagBtn()}<input name="text" placeholder="Message ${esc(first)}" maxlength="500" autocomplete="off" required>
         <button class="btn btn-primary" type="submit">Send</button></div>
     </form>
   </aside>`;
@@ -199,13 +227,14 @@ function groupDrawer(state, gid) {
       <button class="icon-btn" data-action="modal.close" aria-label="Close">${icon('close')}</button></span></header>
     <div class="bubbles" id="bubbles">
       ${msgs.length ? msgs.map((m) => { const u = state.users.find((x) => x.id === m.fromId); const mine = m.fromId === me.id;
-        return `<div class="bubble ${mine ? 'mine' : 'theirs'}">${mine ? '' : `<b class="bwho">${esc(u?.name.split(' ')[0] || 'Someone')}</b>`}<span>${esc(m.text)}</span><small>${timeAgo(m.createdAt)}</small></div>`; }).join('')
+        return `<div class="bubble ${mine ? 'mine' : 'theirs'}">${mine ? '' : `<b class="bwho">${esc(u?.name.split(' ')[0] || 'Someone')}</b>`}<span>${esc(m.text)}</span>${refLink(state, m.ref)}<small>${timeAgo(m.createdAt)}</small></div>`; }).join('')
         : `<div class="empty">No messages yet. Say hello to the group.</div>`}
     </div>
     <div class="quick" aria-label="Quick messages">${QUICK.map((q, i) => `<button class="qchip" data-action="group.quick" data-i="${i}" data-id="${g.id}"><span>${q.emoji}</span> ${esc(q.text)}</button>`).join('')}</div>
     <form class="chat-form" data-form="group.send" data-id="${g.id}">
       <div class="emojis" role="group" aria-label="Emoji">${EMOJIS.map((e) => `<button type="button" class="emo" data-action="chat.emoji" data-e="${e}" aria-label="Insert ${e}">${e}</button>`).join('')}</div>
-      <div class="chat-row"><input name="text" placeholder="Message ${esc(g.name)}" maxlength="500" autocomplete="off" required>
+      ${tagBar(state)}
+      <div class="chat-row">${tagBtn()}<input name="text" placeholder="Message ${esc(g.name)}" maxlength="500" autocomplete="off" required>
         <button class="btn btn-primary" type="submit">Send</button></div>
     </form>
   </aside>`;
@@ -253,10 +282,17 @@ document.addEventListener('change', (e) => {
 });
 
 Object.assign(actions, {
+  'tag.toggle': () => { ui.tagOpen = !ui.tagOpen; ui.tagQ = ''; ui.focusTag = ui.tagOpen; ui.focusChat = !ui.tagOpen; rerender(); },
+  'tag.pick': ({ type, id }) => {
+    const ref = makeRef(data.getState(), type, id);
+    if (!ref) { toast('That item no longer exists.'); return; }
+    ui.chatTag = ref; ui.tagOpen = false; ui.tagQ = ''; ui.focusChat = true; rerender();
+  },
+  'tag.clear': () => { ui.chatTag = null; ui.focusChat = true; rerender(); },
   'group.new': () => { ui.groupDraft = []; ui.modal = { type: 'groupform' }; rerender(); },
   'group.edit': ({ id }) => { ui.groupDraft = data.getState().groups.find((g) => g.id === id).memberIds.filter((x) => x !== currentUser().id); ui.modal = { type: 'groupform', id }; rerender(); },
   'group.open': async ({ id }) => {
-    ui.modal = { type: 'group', id };
+    ui.modal = { type: 'group', id }; ui.tagOpen = false; ui.chatTag = null;
     await markGroupRead(currentUser().id, id);
     rerender(); scrollBubbles();
   },
@@ -278,7 +314,7 @@ Object.assign(actions, {
     ui.modal = null; toast('You left the group'); rerender();
   },
   'chat.open': async ({ id }) => {
-    ui.modal = { type: 'chat', id };
+    ui.modal = { type: 'chat', id }; ui.tagOpen = false; ui.chatTag = null;
     await markThreadRead(currentUser().id, id);
     rerender();
     scrollBubbles();
@@ -302,7 +338,8 @@ inputs['chat.send'] = async (form) => {
   const text = form.text.value;
   if (!text.trim()) return;
   form.text.value = '';
-  await sendMessage(currentUser(), to, text);
+  const ref = ui.chatTag; ui.chatTag = null; ui.tagOpen = false;
+  await sendMessage(currentUser(), to, text, ref);
   rerender(); scrollBubbles();
   document.querySelector('.chat-form [name=text]')?.focus();
 };
@@ -312,7 +349,8 @@ inputs['group.send'] = async (form) => {
   const text = form.text.value;
   if (!text.trim()) return;
   form.text.value = '';
-  await sendGroupMessage(currentUser(), g, text);
+  const ref = ui.chatTag; ui.chatTag = null; ui.tagOpen = false;
+  await sendGroupMessage(currentUser(), g, text, ref);
   rerender(); scrollBubbles();
   document.querySelector('.chat-form [name=text]')?.focus();
 };
@@ -329,3 +367,11 @@ inputs['group.save'] = async (form) => {
   ui.groupDraft = null; toast('Group updated');
   actions['group.open']({ id });
 };
+
+// Typing in the picker only swaps the result list. A full redraw would steal focus on every key.
+document.addEventListener('input', (e) => {
+  if (!e.target.matches?.('#tag-q')) return;
+  ui.tagQ = e.target.value;
+  const ul = document.getElementById('tag-results');
+  if (ul) ul.innerHTML = pickRows(data.getState(), ui.tagQ);
+});

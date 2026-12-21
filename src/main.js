@@ -3,9 +3,10 @@ import './styles/app.css';
 import { applyTheme } from './theme.js';
 applyTheme();
 import { data } from './data/index.js';
-import { actions, can, changes, inputs, setRender, ui } from './ui.js';
+import { actions, can, changes, inputs, setRender, toast, ui } from './ui.js';
 import { currentUser } from './session.js';
 import { setRoles } from './domain/templates.js';
+import { resolveRef } from './domain/tags.js';
 import { shell, emailModal } from './components/shell.js';
 import { taskDrawer } from './components/taskDrawer.js';
 import { blockerDialog } from './components/blockerUi.js';
@@ -49,6 +50,32 @@ function parseRoute(me) {
 const app = document.getElementById('app');
 let lastRouteKey = null;
 
+/** A link from a chat tag: work out where it leads, go there, and open or highlight the item. */
+function followLink(state, type, id) {
+  const ref = resolveRef(state, { type, id });
+  if (!ref) { location.replace('#/'); toast('That item no longer exists.'); return; }
+  ui.pending = { type, id, projectId: ref.projectId };
+  if (type === 'task') ui.modal = null;
+  location.replace(ref.projectId ? `#/project/${ref.projectId}` : '#/');
+}
+
+function applyPending() {
+  const g = ui.pending; if (!g) return;
+  ui.pending = null;
+  if (g.type === 'task') { ui.modal = { type: 'task', id: g.id }; return 'redraw'; }
+  if (g.type === 'milestone') {
+    const m = data.getState().milestones.find((x) => x.id === g.id);
+    if (m?.moduleId) ui.shutMods = (ui.shutMods || []).filter((x) => x !== m.moduleId);
+    ui.foldDoneMs = true; ui.pdFilter = 'all';
+    setTimeout(() => {
+      const el = document.querySelector(`[data-ms="${CSS.escape(g.id)}"]`);
+      if (!el) return;
+      el.open = true; el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 2400);
+    }, 60);
+  }
+}
+
 function render() {
   if (ui.quiet) return; // an autosave is writing: don't redraw under the person who is typing
   const scroll = window.scrollY;
@@ -62,6 +89,8 @@ function render() {
     app.innerHTML = signInView(state);
     return;
   }
+  const go = location.hash.match(/^#\/go\/(project|milestone|task)\/(.+)$/);
+  if (go) { followLink(state, go[1], decodeURIComponent(go[2])); return; }
   const route = parseRoute(me);
   // Play the staggered entrance only when the screen changes, not on every data update.
   const key = `${route.name}/${route.id || ''}`;
@@ -77,7 +106,8 @@ function render() {
   const stickToEnd = !oldBubbles || oldBubbles.scrollHeight - oldBubbles.scrollTop - oldBubbles.clientHeight < 40;
   const bubblesTop = oldBubbles ? oldBubbles.scrollTop : 0;
   const act = document.activeElement;
-  const draft = act && app.contains(act) && act.matches('.chat-form [name=text]') ? { v: act.value, s: act.selectionStart, e: act.selectionEnd } : null;
+  const chatIn = app.querySelector('.chat-form [name=text]');
+  const draft = chatIn ? { v: chatIn.value, s: chatIn.selectionStart, e: chatIn.selectionEnd, id: chatIn.form.dataset.id, focus: act === chatIn } : null;
   app.innerHTML = shell({
     state, me, route, body,
     extras: taskDrawer(state, me) + blockerDialog(state, me) + peopleModal(state) + teamModal(state) + addDialog(state) + emailModal(state, me),
@@ -87,8 +117,14 @@ function render() {
   if (newBubbles) newBubbles.scrollTop = stickToEnd ? newBubbles.scrollHeight : bubblesTop;
   if (draft) {
     const input = app.querySelector('.chat-form [name=text]');
-    if (input) { input.value = draft.v; input.focus(); try { input.setSelectionRange(draft.s, draft.e); } catch { /* not a text input */ } }
+    if (input && input.form.dataset.id === draft.id) {
+      input.value = draft.v;
+      if (draft.focus || ui.focusChat) { input.focus(); try { input.setSelectionRange(draft.s, draft.e); } catch { /* not a text input */ } }
+    }
   }
+  if (ui.focusTag) { app.querySelector('#tag-q')?.focus(); }
+  ui.focusTag = false; ui.focusChat = false;
+  if (applyPending() === 'redraw') { render(); return; }
   window.scrollTo(0, key === lastRouteKey && app.className === '' ? scroll : 0);
 }
 

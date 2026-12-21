@@ -992,3 +992,27 @@ input[aria-invalid="true"] { border-color: var(--red-deep); box-shadow: 0 0 0 3p
 .blk-list .blk-reason { display: block; font-size: 14px; color: var(--ink-2); margin: 2px 0 4px; }
 .focus-ask { flex: 1 1 100%; order: 3; } .focus-ask .blocker-note { margin: 0; }
 .mrow-ask { list-style: none; padding: 0 12px 10px 48px; } .mrow-ask .tc-ask { margin: 0; }
+
+/* ---- tags in chat ---- */
+.tag-btn { flex: none; color: var(--muted); }
+.tag-btn.on { color: var(--red); background: color-mix(in srgb, var(--red) 12%, transparent); }
+.tagchip { display: flex; align-items: center; gap: 6px; max-width: 100%; margin: 0 0 6px; padding: 5px 6px 5px 10px; border-radius: 999px; background: color-mix(in srgb, var(--red) 12%, transparent); color: var(--red); font-size: 13px; font-weight: 600; width: fit-content; }
+.tagchip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.tagchip button { display: grid; place-items: center; width: 22px; height: 22px; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; flex: none; }
+.tagchip button:hover { background: color-mix(in srgb, var(--red) 20%, transparent); }
+.tag-picker { margin: 0 0 8px; border: 1px solid var(--line, #d9dee3); border-radius: 12px; background: var(--card, #fff); overflow: hidden; }
+.tag-picker input { width: 100%; border: 0; border-bottom: 1px solid var(--line, #d9dee3); border-radius: 0; padding: 10px 12px; font: inherit; outline: none; }
+#tag-results { list-style: none; margin: 0; padding: 4px; max-height: 210px; overflow: auto; }
+#tag-results button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px; background: transparent; text-align: left; cursor: pointer; font: inherit; color: inherit; }
+#tag-results button:hover, #tag-results button:focus-visible { background: color-mix(in srgb, var(--red) 10%, transparent); }
+#tag-results button span { display: flex; flex-direction: column; min-width: 0; }
+#tag-results button b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#tag-results button small { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tag-none { padding: 10px; color: var(--muted); font-size: 14px; }
+.bubble .ref-link { display: flex; align-items: center; gap: 6px; margin-top: 6px; padding: 6px 9px; border-radius: 10px; background: rgba(255,255,255,.75); color: #0d4f55; text-decoration: none; font-size: 13px; max-width: 100%; border: 1px solid rgba(0,0,0,.08); }
+.bubble .ref-link b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.bubble .ref-link:hover { text-decoration: underline; }
+.bubble .ref-link.gone { opacity: .7; text-decoration: line-through; }
+.bubble .ref-link.gone i { font-style: normal; text-decoration: none; margin-left: auto; font-size: 11px; }
+.card.ms.flash { animation: msflash 2.4s ease; }
+@keyframes msflash { 0%, 60% { box-shadow: 0 0 0 3px var(--red); } 100% { box-shadow: 0 0 0 0 transparent; } }
