@@ -46,3 +46,16 @@ test('every skin tone and top colour is drawn and stored as chosen', () => {
   for (const clothingColor of PARTS.clothingColor) assert.ok(dec({ ...DEFAULT_AVATAR, clothingColor }).includes(`#${clothingColor}`), clothingColor);
   assert.equal(cleanAvatar({ ...DEFAULT_AVATAR, skinColor: '4a3226' }).skinColor, '4a3226');
 });
+
+test('shirt patterns draw over the shirt in the chosen colour, below the outline', () => {
+  const dec = (a) => decodeURIComponent(avatarSrc(a).split(',')[1]);
+  const plain = dec(DEFAULT_AVATAR);
+  for (const pattern of PARTS.pattern) {
+    const svg = dec({ ...DEFAULT_AVATAR, pattern, patternColor: 'c0392b' });
+    assert.notEqual(svg, plain, pattern);
+    assert.ok(svg.includes('clip-path="url(#shirt)"') && svg.includes('#c0392b'), pattern);
+    assert.ok(svg.indexOf('url(#shirt)') < svg.lastIndexOf('fill="#000"/>'), pattern); // the black outline comes after the pattern
+  }
+  assert.equal(cleanAvatar({ ...DEFAULT_AVATAR, pattern: 'nope' }).pattern, null);
+  assert.equal(cleanAvatar({ ...DEFAULT_AVATAR, pattern: 'dots', patternColor: 'zzzzzz' }).patternColor, 'ffffff');
+});
