@@ -46,7 +46,7 @@ You need an SMTP login. Two realistic options:
 
 ## 4. Deploy (on your own computer, once)
 
-You need Node 20 or newer. Then:
+You need Node 20 or newer on your computer (the functions themselves run on Node 22 at Google). Then:
 
 ```bash
 npm install -g firebase-tools
