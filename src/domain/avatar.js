@@ -9,10 +9,10 @@ const list = (k) => props[k].items.enum || props[k].default; // shapes list thei
 
 export const PARTS = {
   head: list('head'), face: list('face'), facialHair: list('facialHair'), accessories: list('accessories'),
-  skinColor: list('skinColor'),
+  skinColor: ['fde3d1', 'ffdbb4', 'f5c9a3', 'edb98a', 'e0a070', 'd08b5b', 'b87440', 'ae5d29', '8d5524', '694d3d', '5a3f31', '4a3226'], // light to deep
   // The library only draws hair in black (its "contrast colour" tints little accents), so hair colour is applied by tinting the head drawing.
   hairColor: ['2c1b18', '4a312c', '724133', 'a55728', 'c93305', 'd6b370', 'ecdcbf', 'bfc5cc', 'f59797', 'c0aede', '8fa7df', '78e185'],
-  clothingColor: list('clothingColor'),
+  clothingColor: ['e78276', 'c0392b', 'e67e22', 'ffcf77', 'fdea6b', '78e185', '16a085', '9ddadb', '8fa7df', '3b5bdb', '8e44ad', 'e279c7', 'f5b7c5', 'ffffff', 'cbd2d9', '6d4c41', '4a5568', '2c3e50', '1f2933'],
   backgroundColor: ['b6e3f4', 'c0aede', 'd1d4f9', 'ffd5dc', 'ffdfbf', 'c1efd1', 'fde68a', 'e2e8f0'],
 };
 const OPTIONAL = ['facialHair', 'accessories']; // may be empty: "none"
@@ -30,7 +30,7 @@ export function cleanAvatar(a) {
 const pick = (arr, r) => arr[Math.floor(r() * arr.length) % arr.length];
 /** Missing colours get sensible defaults so a half-filled avatar still draws. */
 function fill(a) {
-  return { skinColor: PARTS.skinColor[1], hairColor: PARTS.hairColor[0], clothingColor: PARTS.clothingColor[5], backgroundColor: PARTS.backgroundColor[0], ...a };
+  return { skinColor: 'edb98a', hairColor: PARTS.hairColor[0], clothingColor: '8fa7df', backgroundColor: PARTS.backgroundColor[0], ...a };
 }
 
 export const randomAvatar = (r = Math.random) => ({
