@@ -9,6 +9,7 @@ import { setRoles } from './domain/templates.js';
 import { resolveRef } from './domain/tags.js';
 import { shell, emailModal } from './components/shell.js';
 import { taskDrawer } from './components/taskDrawer.js';
+import { searchDialog, mountSearch } from './components/search.js';
 import { blockerDialog } from './components/blockerUi.js';
 import { signInView } from './views/signIn.js';
 import { myWorkView } from './views/myWork.js';
@@ -56,7 +57,8 @@ function followLink(state, type, id) {
   if (!ref) { location.replace('#/'); toast('That item no longer exists.'); return; }
   ui.pending = { type, id, projectId: ref.projectId };
   if (type === 'task') ui.modal = null;
-  location.replace(ref.projectId ? `#/project/${ref.projectId}` : '#/');
+  const to = ref.projectId ? `#/project/${ref.projectId}` : '#/';
+  ui.arrive = to; location.replace(to);
 }
 
 function applyPending() {
@@ -110,7 +112,7 @@ function render() {
   const draft = chatIn ? { v: chatIn.value, s: chatIn.selectionStart, e: chatIn.selectionEnd, id: chatIn.form.dataset.id, focus: act === chatIn } : null;
   app.innerHTML = shell({
     state, me, route, body,
-    extras: taskDrawer(state, me) + blockerDialog(state, me) + peopleModal(state) + teamModal(state) + addDialog(state) + emailModal(state, me),
+    extras: taskDrawer(state, me) + blockerDialog(state, me) + peopleModal(state) + teamModal(state) + addDialog(state) + emailModal(state, me) + searchDialog(state, me),
   });
   if (route.name === 'new-project') mountNewProject(app);
   const newBubbles = app.querySelector('#bubbles');
@@ -123,6 +125,7 @@ function render() {
     }
   }
   if (ui.focusTag) { app.querySelector('#tag-q')?.focus(); }
+  mountSearch();
   ui.focusTag = false; ui.focusChat = false;
   if (applyPending() === 'redraw') { render(); return; }
   window.scrollTo(0, key === lastRouteKey && app.className === '' ? scroll : 0);
@@ -143,7 +146,9 @@ addEventListener('hashchange', () => {
     ui.draft = null;
   }
   lastHash = location.hash;
-  ui.modal = null; ui.bellOpen = false; ui.meOpen = false; render();
+  const arrived = ui.arrive === location.hash; ui.arrive = null; // a go-link just brought us here: keep what it opened
+  if (!arrived) ui.modal = null;
+  ui.bellOpen = false; ui.meOpen = false; render();
 autoSnapshot().catch(() => {}); // the prototype's stand-in for the nightly backup
 });
 addEventListener('beforeunload', (e) => { if (ui.draft?.dirty) { e.preventDefault(); e.returnValue = ''; } });
