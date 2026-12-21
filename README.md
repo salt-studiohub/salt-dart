@@ -22,3 +22,5 @@ See `docs/ARCHITECTURE.md` for how it is organised and how it will connect to Fi
 ## Email
 
 Real emails (instant alerts and the daily recap) come from Cloud Functions in `functions/`. Setup guide: [docs/EMAIL.md](docs/EMAIL.md).
+
+Google Calendar link and Drive file picker: [docs/GOOGLE.md](docs/GOOGLE.md).

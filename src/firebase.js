@@ -6,7 +6,7 @@ import { getAuth } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 
 const env = import.meta.env || {};
-const firebaseConfig = {
+export const firebaseConfig = {
   apiKey: env.VITE_FIREBASE_API_KEY || 'AIzaSyCg0u7tbgnU8jUe6fu82wBMSALl-zySXBQ',
   authDomain: env.VITE_FIREBASE_AUTH_DOMAIN || 'salt-dart3.firebaseapp.com',
   projectId: env.VITE_FIREBASE_PROJECT_ID || 'salt-dart3',

@@ -1,3 +1,4 @@
+import { driveButton } from './drivePicker.js';
 import { actions, can, dueLabel, esc, inputs, rerender, roleChip, statusPill, toast, ui } from '../ui.js';
 import { icon } from './icons.js';
 import { data } from '../data/index.js';
@@ -96,6 +97,7 @@ export function taskDrawer(state, me) {
           ${(task.dependsOn || []).some((id) => !siblings.find((s) => s.id === id)) ? `<p class="muted small">Also waits for tasks in other milestones (kept as is).</p>` : ''}
         </fieldset>`}
       <label>Link to file (Google Drive, Canva, YouTube…) <input name="link" type="url" placeholder="https://drive.google.com/…" value="${esc(task.link)}" ${editable ? '' : 'disabled'}></label>
+      ${driveButton(!editable)}
       ${task.driveTemplate ? `<p class="small muted">Start from template: <b>${esc(task.driveTemplate)}</b></p>` : ''}
       <label>Notes <textarea name="note" rows="3" ${editable ? '' : 'disabled'}>${esc(task.note)}</textarea></label>
       ${!isNew ? `<p class="small muted">Planned ${fmtLong(task.start)} → ${fmtLong(task.due)}${task.baseDue && task.baseDue !== task.due ? ` · original target ${fmtLong(task.baseDue)}` : ''}</p>` : ''}

@@ -48,6 +48,10 @@ export function createMemoryAdapter() {
 
   return {
     name: 'memory (offline prototype)',
+    calFeed: {
+      async get(userId) { return localStorage.getItem(`dart.calfeed.${userId}`); },
+      async set(userId, token) { if (token) localStorage.setItem(`dart.calfeed.${userId}`, token); else localStorage.removeItem(`dart.calfeed.${userId}`); },
+    },
 
     /**
      * Current snapshot. `workflows` and `projectTemplates` hide trashed ones; the `all*` versions

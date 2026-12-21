@@ -134,7 +134,8 @@ export function myWorkView({ state, me }) {
         <h1>${greeting()}, ${esc(me.name.split(' ')[0])}</h1>
         <p class="lead">${headline} <span class="muted">${summary}</span></p>
       </div>
-      <button class="btn btn-primary" data-action="task.new">${icon('plus', 16)} New task</button>
+      <div class="head-actions"><button class="btn btn-ghost" data-action="calfeed.open" title="See your tasks in Google Calendar">${icon('calendar', 16)} Add to Google Calendar</button>
+      <button class="btn btn-primary" data-action="task.new">${icon('plus', 16)} New task</button></div>
     </header>
 
     <div class="work-bar">
