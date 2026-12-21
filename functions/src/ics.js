@@ -27,7 +27,7 @@ export function buildIcs({ user, tasks, projects = [], appUrl = '', now = Date.n
   const pById = Object.fromEntries(projects.map((p) => [p.id, p]));
   const lines = [
     'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//DART//Tasks//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
-    `X-WR-CALNAME:${esc(`DART · ${user.name || 'My tasks'}`)}`,
+    'X-WR-CALNAME:My Work at DART',
     'X-WR-CALDESC:Your open DART tasks. Updates itself; do not edit here.',
     'REFRESH-INTERVAL;VALUE=DURATION:PT1H', 'X-PUBLISHED-TTL:PT1H',
   ];
