@@ -30,7 +30,7 @@ The button stays hidden until these two public values exist. Set them once:
 
 1. Open <https://console.cloud.google.com/> and choose the **salt-dart3** project.
 2. **APIs & Services → Library**: enable **Google Picker API** and **Google Drive API**.
-3. **APIs & Services → OAuth consent screen**: if asked, choose **Internal** (only ateneo.edu accounts). Under *Data access*, add the scope `.../auth/drive.file`.
+3. **APIs & Services → OAuth consent screen**: if asked, choose **Internal** (only ateneo.edu accounts). Under *Data access*, choose **Add or remove scopes**, paste `https://www.googleapis.com/auth/drive.file` into **Manually add scopes** (the full address; a shortened one is rejected as invalid), then **Add to table**, **Update** and **Save**. Enable the Google Drive API first.
 4. **APIs & Services → Credentials → Create credentials → OAuth client ID**, type **Web application**. Add under *Authorized JavaScript origins*: `https://salt-studiohub.github.io` (your Pages address, no path). Copy the **Client ID**.
 5. **Create credentials → API key**. Restrict it: *Websites* = `https://salt-studiohub.github.io/*`, and *API restrictions* = Google Picker API. Copy the key.
 6. On GitHub: **repo → Settings → Secrets and variables → Actions → Variables → New repository variable**. Add `GOOGLE_CLIENT_ID` and `GOOGLE_API_KEY` with those values.
