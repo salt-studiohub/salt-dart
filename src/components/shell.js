@@ -55,6 +55,7 @@ function mePanel(me) {
   return `
   <div class="me-panel" role="menu" aria-label="Account">
     <div class="mp-who">${avatar(me, 40)}<div><b>${esc(me.name)}</b><span>${esc(me.email)}</span><span>${esc(me.roleType)} · ${esc(me.permission)}</span></div></div>
+    <button class="btn btn-ghost" role="menuitem" data-action="tour.start">Take a tour</button>
     <button class="btn btn-ghost" role="menuitem" data-action="signout">Sign out</button>
   </div>`;
 }

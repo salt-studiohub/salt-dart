@@ -1034,3 +1034,13 @@ input[aria-invalid="true"] { border-color: var(--red-deep); box-shadow: 0 0 0 3p
 .head-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .drive-pick { justify-self: start; margin-top: -4px; }
 @media (max-width: 820px) { .head-actions { width: 100%; } .head-actions .btn { flex: 1; justify-content: center; } }
+
+/* ---- first-run tour ---- */
+.tour { position: fixed; inset: 0; z-index: 90; }
+.tour-dim { position: absolute; inset: 0; }
+.tour.plain .tour-dim { background: rgba(20,24,28,.55); }
+.tour-ring { position: fixed; border-radius: 12px; box-shadow: 0 0 0 9999px rgba(20,24,28,.55), 0 0 0 3px var(--red); pointer-events: none; transition: all .22s ease; }
+.tour-card { position: fixed; padding: 16px 18px; background: var(--card, #fff); color: var(--ink); border-radius: 16px; box-shadow: 0 18px 50px rgba(0,0,0,.32); display: grid; gap: 6px; animation: rise .22s both; }
+.tour-card h3 { margin: 0; font-size: 18px; } .tour-card p { margin: 0; line-height: 1.45; }
+.tour-card .tour-step { font-size: 12px; color: var(--muted); font-family: var(--mono); }
+.tour-actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; } .tour-actions > span { display: flex; gap: 8px; }
