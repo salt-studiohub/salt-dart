@@ -30,7 +30,7 @@ test('all-day span runs start to due, the end date being exclusive', () => {
 test('text is escaped, tagged with the project code, and lines are CRLF', () => {
   const ics = buildIcs({ user, tasks, projects });
   assert.match(ics, /SUMMARY:\[EDUC 201\] Script\\; draft/);
-  assert.match(ics, /X-WR-CALNAME:DART · Mara\\, the Admin/);
+  assert.match(ics, /X-WR-CALNAME:My Work at DART/);
   assert.ok(ics.endsWith('END:VCALENDAR\r\n')); assert.doesNotMatch(ics.replace(/\r\n/g, ''), /\n/);
 });
 
