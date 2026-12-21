@@ -4,6 +4,7 @@ import { ROLES } from './domain/templates.js';
 import { isProjectPM, teamOf } from './domain/team.js';
 import { STATUS, isFinished, isOverdue } from './domain/tasks.js';
 import { diffDays, fmtShort, today } from './domain/dates.js';
+import { avatarSrc } from './domain/avatar.js';
 
 /** Views register click handlers here: actions['task.done'] = (dataset, event) => ... */
 export const actions = {};
@@ -55,6 +56,8 @@ export const colorFor = (id) => PALETTE[[...String(id)].reduce((a, c) => a + c.c
 
 export function avatar(user, size = 28) {
   if (!user) return `<span class="avatar avatar-empty" style="--s:${size}px" title="Unassigned">?</span>`;
+  const pic = avatarSrc(user.avatar); // a drawn avatar, if they made one
+  if (pic) return `<span class="avatar has-pic" style="--s:${size}px" title="${esc(user.name)}"><img src="${pic}" alt="${esc(user.name)}" draggable="false"></span>`;
   return `<span class="avatar" style="--s:${size}px;background:${colorFor(user.id)}" title="${esc(user.name)}">${esc(initials(user.name))}</span>`;
 }
 
