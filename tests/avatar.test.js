@@ -38,3 +38,11 @@ test('hair colour changes the picture, for hair of every kind, and the face stay
   }
   assert.ok(dec({ ...DEFAULT_AVATAR, hairColor: PARTS.hairColor[4] }).includes('fill="#000"')); // eyes and mouth keep their ink
 });
+
+test('every skin tone and top colour is drawn and stored as chosen', () => {
+  const dec = (a) => decodeURIComponent(avatarSrc(a).split(',')[1]);
+  assert.ok(PARTS.skinColor.length >= 12 && PARTS.clothingColor.length >= 15);
+  for (const skinColor of PARTS.skinColor) assert.ok(dec({ ...DEFAULT_AVATAR, skinColor }).includes(`#${skinColor}`), skinColor);
+  for (const clothingColor of PARTS.clothingColor) assert.ok(dec({ ...DEFAULT_AVATAR, clothingColor }).includes(`#${clothingColor}`), clothingColor);
+  assert.equal(cleanAvatar({ ...DEFAULT_AVATAR, skinColor: '4a3226' }).skinColor, '4a3226');
+});
