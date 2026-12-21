@@ -1029,3 +1029,8 @@ input[aria-invalid="true"] { border-color: var(--red-deep); box-shadow: 0 0 0 3p
 .sr-row small { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sr-row:hover, .sr-row.hot, .sr-row:focus-visible { background: color-mix(in srgb, var(--red) 11%, transparent); }
 @media (max-width: 820px) { .search-pal { top: max(8px, env(safe-area-inset-top)); } }
+
+/* ---- calendar link, Drive picker ---- */
+.head-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.drive-pick { justify-self: start; margin-top: -4px; }
+@media (max-width: 820px) { .head-actions { width: 100%; } .head-actions .btn { flex: 1; justify-content: center; } }

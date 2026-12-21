@@ -2,12 +2,15 @@
 //
 //   emailOnNotification   a notification was created -> email it right away if this person's settings say so
 //   dailyRecap            every 15 minutes: send the morning recap to people whose time has come
+//   calendarFeed          a private link that Google Calendar subscribes to: one person's open tasks (see docs/CALENDAR.md)
 //
 // Nothing here can be reached from the web: both run only when Firestore changes or the clock says so.
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
+import { onRequest } from 'firebase-functions/v2/https';
+import { buildIcs } from './src/ics.js';
 import { defineSecret, defineString } from 'firebase-functions/params';
 import { logger } from 'firebase-functions';
 import { makeMailer } from './src/mail.js';
@@ -79,5 +82,28 @@ export const dailyRecap = onSchedule({ schedule: 'every 15 minutes', timeZone: '
     } catch (e) {
       logger.error('recap failed', { user: user.id, error: String(e) });
     }
+  }
+});
+
+/**
+ * Someone's tasks as a calendar. The link carries a long random token that only that person can create
+ * (calFeeds/{userId}); resetting it in the app makes the old link stop working. Anyone with the link can see task titles.
+ */
+export const calendarFeed = onRequest({ region: REGION, invoker: 'public', cors: false }, async (req, res) => {
+  const token = String(req.query.t || '');
+  if (!/^[A-Za-z0-9_-]{24,64}$/.test(token)) { res.status(404).send('Not found'); return; }
+  try {
+    const feed = (await db.collection('calFeeds').where('token', '==', token).limit(1).get()).docs[0]?.data();
+    const user = feed ? (await userById(feed.userId))?.data() : null;
+    if (!user?.active) { res.status(404).send('Not found'); return; }
+    const [tasks, projects] = await Promise.all([
+      db.collection('tasks').where('assigneeId', '==', user.id).get().then((s) => s.docs.map((d) => d.data())),
+      db.collection('projects').get().then((s) => s.docs.map((d) => d.data())),
+    ]);
+    res.set('Content-Type', 'text/calendar; charset=utf-8').set('Cache-Control', 'private, max-age=600');
+    res.status(200).send(buildIcs({ user, tasks, projects, appUrl: APP_URL.value() }));
+  } catch (e) {
+    logger.error('calendar feed failed', { error: String(e) });
+    res.status(500).send('Something went wrong');
   }
 });

@@ -9,7 +9,7 @@
 //   notifications -> userId == me;  groups -> memberIds contains me;  messages -> from me, to me, or one query per group
 //   activity    -> only for PMs and admins
 import {
-  collection, doc, setDoc, deleteDoc, writeBatch, onSnapshot, query, where,
+  collection, doc, getDoc, setDoc, deleteDoc, writeBatch, onSnapshot, query, where,
 } from 'firebase/firestore';
 import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
 import { getFirebase } from '../../firebase.js';
@@ -183,6 +183,14 @@ export function createFirebaseAdapter() {
       async signOut() { await beat(0); return signOut(auth); }, // leave the online list straight away
     },
     getState: snapshot,
+    /** The secret behind a person's calendar link (calFeeds/{userId}): readable and writable only by them. */
+    calFeed: {
+      async get(userId) { const s = await getDoc(doc(db, 'calFeeds', userId)); return s.exists() ? s.data().token || null : null; },
+      async set(userId, token) {
+        if (token) await setDoc(doc(db, 'calFeeds', userId), { userId, token, createdAt: Date.now() });
+        else await deleteDoc(doc(db, 'calFeeds', userId));
+      },
+    },
     subscribe(fn) { subs.add(fn); return () => subs.delete(fn); },
 
     async put(col, docs) { await writeAll({ [col]: docs }); },

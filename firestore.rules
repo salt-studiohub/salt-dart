@@ -148,6 +148,11 @@ service cloud.firestore {
       allow write: if isActive() && uid == myId();
     }
 
+    // The secret behind each person's calendar link. Only that person can see or change it; the calendar function reads it with admin rights.
+    match /calFeeds/{uid} {
+      allow read, write: if isActive() && uid == myId();
+    }
+
     // Reserved for the cost phase: PMs and admins only
     match /costs/{id} {
       allow read, write: if isPM();

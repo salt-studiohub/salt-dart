@@ -9,6 +9,8 @@ import { setRoles } from './domain/templates.js';
 import { resolveRef } from './domain/tags.js';
 import { shell, emailModal } from './components/shell.js';
 import { taskDrawer } from './components/taskDrawer.js';
+import { calendarDialog } from './components/calendarUi.js';
+import { mountDrive } from './components/drivePicker.js';
 import { searchDialog, mountSearch } from './components/search.js';
 import { blockerDialog } from './components/blockerUi.js';
 import { signInView } from './views/signIn.js';
@@ -112,7 +114,7 @@ function render() {
   const draft = chatIn ? { v: chatIn.value, s: chatIn.selectionStart, e: chatIn.selectionEnd, id: chatIn.form.dataset.id, focus: act === chatIn } : null;
   app.innerHTML = shell({
     state, me, route, body,
-    extras: taskDrawer(state, me) + blockerDialog(state, me) + peopleModal(state) + teamModal(state) + addDialog(state) + emailModal(state, me) + searchDialog(state, me),
+    extras: taskDrawer(state, me) + blockerDialog(state, me) + peopleModal(state) + teamModal(state) + addDialog(state) + emailModal(state, me) + calendarDialog() + searchDialog(state, me),
   });
   if (route.name === 'new-project') mountNewProject(app);
   const newBubbles = app.querySelector('#bubbles');
@@ -125,7 +127,7 @@ function render() {
     }
   }
   if (ui.focusTag) { app.querySelector('#tag-q')?.focus(); }
-  mountSearch();
+  mountSearch(); mountDrive();
   ui.focusTag = false; ui.focusChat = false;
   if (applyPending() === 'redraw') { render(); return; }
   window.scrollTo(0, key === lastRouteKey && app.className === '' ? scroll : 0);
