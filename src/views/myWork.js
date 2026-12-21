@@ -1,3 +1,4 @@
+import { callName } from '../domain/names.js';
 import { actions, dueLabel, esc, progressBar, rerender, roleChip, ui } from '../ui.js';
 import { safeUrl } from '../domain/links.js';
 import { fmtLong } from '../domain/dates.js';
@@ -131,7 +132,7 @@ export function myWorkView({ state, me }) {
     <header class="page-head">
       <div>
         <p class="eyebrow">${fmtLong(t)}</p>
-        <h1>${greeting()}, ${esc(me.name.split(' ')[0])}</h1>
+        <h1>${greeting()}, ${esc(callName(me))}</h1>
         <p class="lead">${headline} <span class="muted">${summary}</span></p>
       </div>
       <div class="head-actions"><button class="btn btn-ghost" data-action="calfeed.open" title="See your tasks in Google Calendar">${icon('calendar', 16)} Add to Google Calendar</button>

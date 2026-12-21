@@ -10,7 +10,7 @@ import { resolveRef } from './domain/tags.js';
 import { shell, emailModal } from './components/shell.js';
 import { taskDrawer } from './components/taskDrawer.js';
 import { tourLayer, mountTour } from './components/tour.js';
-import { avatarDialog } from './components/avatarEditor.js';
+import { avatarDialog, maybeAskAvatar } from './components/avatarEditor.js';
 import { calendarDialog } from './components/calendarUi.js';
 import { mountDrive } from './components/drivePicker.js';
 import { searchDialog, mountSearch } from './components/search.js';
@@ -98,6 +98,7 @@ function render() {
   const go = location.hash.match(/^#\/go\/(project|milestone|task)\/(.+)$/);
   if (go) { followLink(state, go[1], decodeURIComponent(go[2])); return; }
   const route = parseRoute(me);
+  maybeAskAvatar(me, route); // first visit: offer the avatar maker before the tour
   // Play the staggered entrance only when the screen changes, not on every data update.
   const key = `${route.name}/${route.id || ''}`;
   app.className = key !== lastRouteKey ? 'reveal' : '';

@@ -1,3 +1,4 @@
+import { callName } from '../domain/names.js';
 // Standalone tasks: work that belongs to no project. Anyone can add their own;
 // supervisors (PM / admin) can hand tasks to anyone and see everyone's.
 
@@ -31,7 +32,7 @@ export function teamTasksPanel({ state, me }) {
     <li class="trow solo s-${x.status}" data-action="task.open" data-id="${x.id}" tabindex="0" role="button">
       <span class="check ${x.status}" aria-hidden="true">${x.status === 'done' ? icon('check', 14) : x.status === 'inprogress' ? icon('half', 14) : ''}</span>
       <span class="ttitle">${esc(x.title)}<small>${esc(soloLabel(x, ctx))}</small></span>
-      <span class="tassignee">${avatar(u, 24)}<span class="small">${esc(u ? u.name.split(' ')[0] : 'Unassigned')}</span></span>
+      <span class="tassignee">${avatar(u, 24)}<span class="small">${esc(u ? callName(u) : 'Unassigned')}</span></span>
       ${dueLabel(x)}
       ${!isFinished(x) ? `<button class="btn btn-done small-btn" data-action="task.done" data-id="${x.id}" aria-label="Mark done">${icon('check', 14)}</button>` : '<span></span>'}
     </li>`;

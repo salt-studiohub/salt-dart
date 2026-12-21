@@ -31,8 +31,8 @@ service cloud.firestore {
     match /users/{email} {
       allow read: if isActive();
       allow create: if isAdmin();
-      // admins edit anyone; each person may change only their own email preferences and avatar
-      allow update: if isAdmin() || (isActive() && request.auth.token.email.lower() == email && changed().hasOnly(['emailPrefs', 'avatar']));
+      // admins edit anyone; each person may change only their own email preferences, avatar and nickname
+      allow update: if isAdmin() || (isActive() && request.auth.token.email.lower() == email && changed().hasOnly(['emailPrefs', 'avatar', 'nickname']));
       allow delete: if false;                       // people are deactivated, never deleted
     }
 

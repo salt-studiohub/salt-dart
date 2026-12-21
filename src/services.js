@@ -12,6 +12,7 @@ import { typeById, typeOfKind } from './domain/projectTypes.js';
 import { canDeleteGroup, buildGroup, buildGroupMessage, buildMessage } from './domain/messages.js';
 import { prefsOf } from './domain/emailPrefs.js';
 import { cleanAvatar } from './domain/avatar.js';
+import { cleanNickname } from './domain/names.js';
 import { currentUser } from './session.js';
 import { cleanTeam, roleMapOf, teamChanges, teamOf } from './domain/team.js';
 import { isFinished, isLive } from './domain/tasks.js';
@@ -450,12 +451,12 @@ export async function saveEmailPrefs(userId, patch) {
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone; // so the scheduled sender knows what "8:00" means for this person
   await data.put('users', [{ ...u, emailPrefs: { ...prefsOf(u), ...patch, tz } }]);
 }
-/** A person's own avatar (null goes back to initials). */
-export async function saveAvatar(userId, avatar) {
+/** A person's own look: avatar (null goes back to initials) and nickname (empty clears it). Only these two fields are theirs to change. */
+export async function saveProfile(userId, { avatar, nickname }) {
   const u = data.getState().users.find((x) => x.id === userId);
-  const { avatar: _old, ...rest } = u;
-  const c = avatar ? cleanAvatar(avatar) : null;
-  await data.put('users', [c ? { ...rest, avatar: c } : rest]);
+  const { avatar: _a, nickname: _n, ...rest } = u;
+  const c = avatar ? cleanAvatar(avatar) : null, nick = cleanNickname(nickname);
+  await data.put('users', [{ ...rest, ...(c ? { avatar: c } : {}), ...(nick ? { nickname: nick } : {}) }]);
 }
 export async function saveUser(user) { await data.put('users', [user]); }
 export async function saveHealthRules(health) { await data.saveSettings({ ...data.getState().settings, health }); }
