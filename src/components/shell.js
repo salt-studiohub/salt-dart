@@ -59,15 +59,19 @@ function mePanel(me) {
 }
 
 function bellPanel(mine, state, me) {
+  // New things only: once you have read them they leave the list. "Show earlier" brings them back.
+  const unread = mine.filter((n) => !n.read);
+  const shown = ui.bellAll ? mine : unread;
+  const earlier = mine.length - unread.length;
   const typeIcon = { ready: icon('play', 16), moved: icon('calendar', 16), assigned: icon('user', 16), done: icon('check', 16), message: icon('chat', 16), blocker: icon('clock', 16) };
   return `
   <div class="bell-panel" role="dialog" aria-label="Notifications">
     <div class="bp-head"><b>Notifications</b>
-      <span><button class="link" data-action="bell.readall">Mark all read</button></span></div>
-    <ul>${mine.slice(0, 12).map((n) => `
+      <span>${unread.length ? '<button class="link" data-action="bell.readall">Mark all read</button>' : ''}</span></div>
+    <ul>${shown.slice(0, 12).map((n) => `
       <li class="${n.read ? '' : 'unread'}" data-action="bell.open" data-id="${n.id}" data-task="${n.taskId || ''}" data-from="${n.groupId ? '' : n.fromId || ''}" data-group="${n.groupId || ''}">
-        <span class="ni">${typeIcon[n.type] || '•'}</span><span>${esc(n.text)}<small>${timeAgo(n.createdAt)}${emailNote(me, n)}</small></span></li>`).join('') || '<li class="empty-li">No notifications yet. They appear here when it\'s your turn.</li>'}</ul>
-    <div class="bp-foot"><button class="link" data-action="email.prefs">Email settings</button><button class="link" data-action="email.preview">Preview my emails</button></div>
+        <span class="ni">${typeIcon[n.type] || '•'}</span><span>${esc(n.text)}<small>${timeAgo(n.createdAt)}${emailNote(me, n)}</small></span></li>`).join('') || `<li class="empty-li">${mine.length ? 'You are all caught up.' : 'No notifications yet. They appear here when it\'s your turn.'}</li>`}</ul>
+    <div class="bp-foot"><button class="link" data-action="email.prefs">Email settings</button>${earlier ? `<button class="link" data-action="bell.earlier">${ui.bellAll ? 'Hide earlier' : `Show earlier (${earlier})`}</button>` : ''}<button class="link" data-action="email.preview">Preview my emails</button></div>
   </div>`;
 }
 
@@ -119,6 +123,7 @@ function emailPrefsDialog(me) {
 
 Object.assign(actions, {
   'bell.toggle': () => { ui.bellOpen = !ui.bellOpen; ui.meOpen = false; rerender(); },
+  'bell.earlier': () => { ui.bellAll = !ui.bellAll; rerender(); },
   'me.toggle': () => { ui.meOpen = !ui.meOpen; ui.bellOpen = false; rerender(); },
   'bell.readall': async () => {
     const me = currentUser();
