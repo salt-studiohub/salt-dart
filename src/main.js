@@ -10,6 +10,7 @@ import { resolveRef } from './domain/tags.js';
 import { shell, emailModal } from './components/shell.js';
 import { taskDrawer } from './components/taskDrawer.js';
 import { tourLayer, mountTour } from './components/tour.js';
+import { avatarDialog } from './components/avatarEditor.js';
 import { calendarDialog } from './components/calendarUi.js';
 import { mountDrive } from './components/drivePicker.js';
 import { searchDialog, mountSearch } from './components/search.js';
@@ -115,7 +116,7 @@ function render() {
   const draft = chatIn ? { v: chatIn.value, s: chatIn.selectionStart, e: chatIn.selectionEnd, id: chatIn.form.dataset.id, focus: act === chatIn } : null;
   app.innerHTML = shell({
     state, me, route, body,
-    extras: taskDrawer(state, me) + blockerDialog(state, me) + peopleModal(state) + teamModal(state) + addDialog(state) + emailModal(state, me) + calendarDialog() + searchDialog(state, me) + tourLayer(me, route),
+    extras: taskDrawer(state, me) + blockerDialog(state, me) + peopleModal(state) + teamModal(state) + addDialog(state) + emailModal(state, me) + calendarDialog() + avatarDialog() + searchDialog(state, me) + tourLayer(me, route),
   });
   if (route.name === 'new-project') mountNewProject(app);
   const newBubbles = app.querySelector('#bubbles');

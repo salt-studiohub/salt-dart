@@ -12,6 +12,7 @@ export const TOUR_STEPS = [
   { id: 'inbox', target: '.bell', title: 'Notifications and email', text: 'Assignments, blockers and “your turn” alerts land here. You choose whether they also come by email, right away or in one daily recap.' },
   { id: 'calendar', target: '[data-action="calfeed.open"]', title: 'Your tasks in Google Calendar', text: 'Turn on a private link and your tasks appear in Google Calendar, next to the rest of your week.', route: 'my-work' },
   { id: 'task', target: '[data-action="task.new"]', title: 'Add a task of your own', text: 'Jot down anything that is not part of a project. In any task you can attach a file from Google Drive, add notes and set dates.', route: 'my-work' },
+  { id: 'avatar', target: '.me-btn', title: 'Make it yours', text: 'Open your account menu (this picture) and choose “Make my avatar” to design a little character of yourself. Your team will see it everywhere.' },
   { id: 'done', title: 'You are all set', text: 'You can replay this tour any time from your account menu, the picture at the top right. Have a good one!' },
 ];
 
