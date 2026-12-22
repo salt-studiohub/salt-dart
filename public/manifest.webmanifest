@@ -3,7 +3,7 @@
   "short_name": "DART",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#fcfdfd",
+  "background_color": "#25a4a8",
   "theme_color": "#fcfdfd",
   "icons": [
     {
@@ -23,12 +23,6 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
-    },
-    {
-      "src": "icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any"
     }
   ],
   "description": "Design & Development Accountability Tracker for the Ateneo SALT Institute",
