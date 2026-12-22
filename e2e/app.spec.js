@@ -134,3 +134,33 @@ test('the app is installable: manifest and icons are served', async ({ page, req
   for (const icon of m.icons) expect((await request.get(`/${icon.src}`)).ok(), icon.src).toBe(true);
   expect(m.icons.some((i) => i.purpose === 'maskable')).toBe(true);
 });
+
+test('phones are offered the app: Install button on Android, Safari steps on iPhone, and it can be dismissed', async ({ browser }) => {
+  const phone = { viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true };
+  // Android / Chrome: the browser announces it can install the app
+  const a = await browser.newContext({ ...phone, userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36' });
+  const p1 = await a.newPage();
+  await signIn(p1, 1);
+  await p1.evaluate(() => { const e = new Event('beforeinstallprompt'); e.prompt = () => {}; e.userChoice = Promise.resolve({}); window.dispatchEvent(e); });
+  await expect(p1.locator('.install-banner [data-action="app.install"]')).toBeVisible();
+  await p1.click('[data-action="install.dismiss"]');
+  await expect(p1.locator('.install-banner')).toHaveCount(0);
+  await p1.reload();
+  await p1.evaluate(() => { const e = new Event('beforeinstallprompt'); e.prompt = () => {}; window.dispatchEvent(e); });
+  await expect(p1.locator('.install-banner')).toHaveCount(0); // stays dismissed
+  await a.close();
+  // iPhone / Safari: no install button exists, so it explains Share > Add to Home Screen
+  const i = await browser.newContext({ ...phone, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile/15E148 Safari/604.1' });
+  const p2 = await i.newPage();
+  await signIn(p2, 1);
+  await expect(p2.locator('.install-banner')).toContainText('Add to Home Screen');
+  await expect(p2.locator('.install-banner [data-action="app.install"]')).toHaveCount(0);
+  await i.close();
+});
+
+test('wide screens do not show the install banner', async ({ page }, info) => {
+  test.skip(info.project.name === 'phone');
+  await signIn(page, 1);
+  await page.evaluate(() => { const e = new Event('beforeinstallprompt'); e.prompt = () => {}; window.dispatchEvent(e); });
+  await expect(page.locator('.install-banner')).toBeHidden();
+});
