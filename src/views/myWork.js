@@ -1,3 +1,4 @@
+import { installBanner } from '../components/pwa.js';
 import { callName } from '../domain/names.js';
 import { actions, dueLabel, esc, progressBar, rerender, roleChip, ui } from '../ui.js';
 import { safeUrl } from '../domain/links.js';
@@ -139,6 +140,7 @@ export function myWorkView({ state, me }) {
       <button class="btn btn-primary" data-action="task.new">${icon('plus', 16)} New task</button></div>
     </header>
 
+    ${installBanner()}
     <div class="work-bar">
       ${manager ? `<div class="filters" role="group" aria-label="View">
         <button class="filter ${scope === 'mine' ? 'on' : ''}" data-action="work.scope" data-v="mine">Mine</button>
