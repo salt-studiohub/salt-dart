@@ -1,3 +1,4 @@
+import { canInstall, updateReady } from './pwa.js';
 import { callName } from '../domain/names.js';
 import { themePicker } from '../theme.js';
 import { actions, avatar, can, esc, rerender, timeAgo, toast, ui } from '../ui.js';
@@ -56,7 +57,9 @@ function mePanel(me) {
   return `
   <div class="me-panel" role="menu" aria-label="Account">
     <div class="mp-who">${avatar(me, 40)}<div><b>${esc(me.name)}</b><span>${esc(me.email)}</span><span>${esc(me.roleType)} · ${esc(me.permission)}</span></div></div>
+    ${updateReady() ? '<button class="btn btn-primary" role="menuitem" data-action="app.update">Update now</button>' : ''}
     <button class="btn btn-ghost" role="menuitem" data-action="avatar.open">Make my avatar</button>
+    ${canInstall() ? '<button class="btn btn-ghost" role="menuitem" data-action="app.install">Install app</button>' : ''}
     <button class="btn btn-ghost" role="menuitem" data-action="tour.start">Take a tour</button>
     <button class="btn btn-ghost" role="menuitem" data-action="signout">Sign out</button>
   </div>`;
