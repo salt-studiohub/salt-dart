@@ -164,3 +164,24 @@ test('wide screens do not show the install banner', async ({ page }, info) => {
   await page.evaluate(() => { const e = new Event('beforeinstallprompt'); e.prompt = () => {}; window.dispatchEvent(e); });
   await expect(page.locator('.install-banner')).toBeHidden();
 });
+
+test('the home-screen icon and manifest follow the chosen colour theme', async ({ page }) => {
+  await signIn(page, 1);
+  const read = async () => {
+    await page.waitForTimeout(400); // the icon is refreshed a moment after a theme change
+    return page.evaluate(async () => {
+      const m = await (await fetch(document.querySelector('link[rel="manifest"]').href)).json();
+      return { apple: document.querySelector('link[rel="apple-touch-icon"]').href, manifestHref: document.querySelector('link[rel="manifest"]').href.slice(0, 5), bg: m.background_color, icons: m.icons.length, start: m.start_url };
+    });
+  };
+  const aqua = await read();
+  expect(aqua.apple).toMatch(/^data:image\/png/);
+  expect(aqua.manifestHref).toBe('blob:');
+  expect(aqua.icons).toBe(3);
+  expect(aqua.start).toMatch(/^http/);
+  await page.click('[data-action="theme.toggle"]');
+  await page.click('[data-action="theme.set"][data-id="peach"]');
+  const peach = await read();
+  expect(peach.bg).not.toBe(aqua.bg);
+  expect(peach.apple).not.toBe(aqua.apple);
+});

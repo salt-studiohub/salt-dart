@@ -1,5 +1,6 @@
 // Themes are just CSS variables (see styles/app.css). The choice is remembered per browser.
 import { actions, rerender, ui } from './ui.js';
+import { refreshAppIcon } from './components/appIcon.js';
 
 export const THEMES = [
   { id: 'aqua', label: 'Aqua Splash', swatch: '#7fd1d3' },
@@ -20,6 +21,7 @@ export function currentTheme() {
 export function applyTheme(id = currentTheme()) {
   document.documentElement.dataset.theme = id;
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--paper').trim() || '#fcfdfd');
+  refreshAppIcon(); // the home-screen icon takes the theme's accent colour
 }
 
 const dots = (cur) => THEMES.map((t) =>
