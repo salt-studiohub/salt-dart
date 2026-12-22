@@ -9,6 +9,7 @@ import { setRoles } from './domain/templates.js';
 import { resolveRef } from './domain/tags.js';
 import { shell, emailModal } from './components/shell.js';
 import { taskDrawer } from './components/taskDrawer.js';
+import { mountFloating } from './components/floating.js';
 import { tourLayer, mountTour } from './components/tour.js';
 import { avatarDialog, maybeAskAvatar } from './components/avatarEditor.js';
 import { calendarDialog } from './components/calendarUi.js';
@@ -130,7 +131,7 @@ function render() {
     }
   }
   if (ui.focusTag) { app.querySelector('#tag-q')?.focus(); }
-  mountSearch(); mountDrive(); mountTour();
+  mountSearch(); mountDrive(); mountTour(); mountFloating();
   ui.focusTag = false; ui.focusChat = false;
   if (applyPending() === 'redraw') { render(); return; }
   window.scrollTo(0, key === lastRouteKey && app.className === '' ? scroll : 0);

@@ -24,3 +24,5 @@ See `docs/ARCHITECTURE.md` for how it is organised and how it will connect to Fi
 Real emails (instant alerts and the daily recap) come from Cloud Functions in `functions/`. Setup guide: [docs/EMAIL.md](docs/EMAIL.md).
 
 Google Calendar link and Drive file picker: [docs/GOOGLE.md](docs/GOOGLE.md).
+
+Tests: `npm test` runs the fast logic tests. `npm run e2e` drives the real screens in a browser (desktop and phone sizes) against the offline demo; on first use run `npx playwright install chromium`. GitHub runs both before every deploy. The site is installable as an app on phones and computers.
