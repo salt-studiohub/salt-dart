@@ -19,7 +19,7 @@ export function portfolioView({ state }) {
   const maxOpen = Math.max(1, ...workload.map((w) => w.open));
   const turn = turnaroundByRole(all, state.settings.schedule);
 
-  const flag = (h) => (['at-risk', 'behind'].includes(h.status) ? healthPill(h) : h.status === 'complete' ? '<span class="muted small">Complete</span>' : '');
+  const flag = (h) => (['at-risk', 'behind'].includes(h.status) ? healthPill(h) : h.status === 'complete' ? '<span class="muted small">Complete</span>' : h.status === 'not-started' ? '<span class="muted small">Not started</span>' : '');
   const userOf = (id) => state.users.find((u) => u.id === id);
   const late = overdue.sort((a, b) => (a.due < b.due ? -1 : 1));
   const shown = ui.showAllLate ? late : late.slice(0, 5);
@@ -28,7 +28,7 @@ export function portfolioView({ state }) {
   const needAttn = active.filter((r) => ['at-risk', 'behind'].includes(r.h.status)).length;
 
   return `
-  <section class="page narrow-ish">
+  <section class="page narrow-ish wide-list">
     <header class="page-head"><div><h1>Portfolio</h1>
       <p class="lead">${active.length} active ${active.length === 1 ? 'project' : 'projects'}${needAttn ? `, <b class="late">${needAttn} need attention</b>` : ', all on track'}.
         <span class="muted">${overdue.length} overdue tasks · ${blocked.length} reported ${blocked.length === 1 ? 'blocker' : 'blockers'} · ${doneWeek} done this week</span></p></div></header>

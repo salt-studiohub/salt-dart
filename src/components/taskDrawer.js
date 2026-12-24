@@ -10,6 +10,7 @@ import { ROLES } from '../domain/templates.js';
 import { celebrate } from './effects.js';
 import { blockerNote } from './blockerUi.js';
 import { hasBlocker } from '../domain/blockers.js';
+import { KINDS, cleanKind, kindOf } from '../domain/kinds.js';
 
 /**
  * One drawer for every kind of task:
@@ -96,6 +97,10 @@ export function taskDrawer(state, me) {
           ${siblings.length ? siblings.map((s) => `<label class="check-row"><input type="checkbox" name="dep" value="${s.id}" ${(task.dependsOn || []).includes(s.id) ? 'checked' : ''}> ${esc(s.title)}</label>`).join('') : '<span class="muted small">No other tasks in this milestone.</span>'}
           ${(task.dependsOn || []).some((id) => !siblings.find((s) => s.id === id)) ? `<p class="muted small">Also waits for tasks in other milestones (kept as is).</p>` : ''}
         </fieldset>`}
+      <fieldset class="kind-pick" ${lockSolo}><legend>Type</legend>
+        <label class="kp ${kindOf(task) ? '' : 'on'}"><input type="radio" name="kind" value="" ${kindOf(task) ? '' : 'checked'}>Task</label>
+        ${Object.entries(KINDS).map(([k, v]) => `<label class="kp ${kindOf(task) === k ? 'on' : ''} k-${k}" title="${esc(v.hint)}"><input type="radio" name="kind" value="${k}" ${kindOf(task) === k ? 'checked' : ''}>${esc(v.label)}</label>`).join('')}
+      </fieldset>
       <label>Link to file (Google Drive, Canva, YouTube…) <input name="link" type="url" placeholder="https://drive.google.com/…" value="${esc(task.link)}" ${editable ? '' : 'disabled'}></label>
       ${driveButton(!editable)}
       ${task.driveTemplate ? `<p class="small muted">Start from template: <b>${esc(task.driveTemplate)}</b></p>` : ''}
@@ -155,9 +160,11 @@ async function saveTaskForm(form) {
     if (due < start) due = start;
     const assigneeId = fd.get('assigneeId') || me.id;
     if (!id) {
-      await addStandaloneTask({ title: fd.get('title'), assigneeId, start, due, link: fd.get('link') || '', note: fd.get('note') || '' }, me);
+      await addStandaloneTask({ title: fd.get('title'), assigneeId, start, due, link: fd.get('link') || '', note: fd.get('note') || '', kind: cleanKind(fd.get('kind')) }, me);
     } else {
+      const kind = cleanKind(fd.get('kind'));
       await updateTask(id, {
+        ...(cleanKind(old?.kind) === kind ? {} : { kind }),
         title: fd.get('title'), assigneeId, start, due, link: fd.get('link') || '', note: fd.get('note') || '',
         workDays: Math.max(workdaysBetween(start, due, state.settings.schedule), 1),
         role: state.users.find((u) => u.id === assigneeId)?.roleType || null,
@@ -166,7 +173,7 @@ async function saveTaskForm(form) {
   } else {
     const siblingIds = state.tasks.filter((t) => t.milestoneId === form.dataset.ms && t.id !== id).map((t) => t.id);
     const keepOther = (old?.dependsOn || []).filter((d) => !siblingIds.includes(d));
-    const patch = { link: fd.get('link') || '', note: fd.get('note') || '' };
+    const patch = { link: fd.get('link') || '', note: fd.get('note') || '', kind: cleanKind(fd.get('kind')) };
     if (!old || can.manageProject(me, data.getState().projects.find((p) => p.id === old.projectId))) {
       Object.assign(patch, {
         title: fd.get('title'), role: fd.get('role'), workDays: Number(fd.get('workDays')),
@@ -180,7 +187,7 @@ async function saveTaskForm(form) {
       }
     }
     if (!id) await addTask(form.dataset.ms, patch, me);
-    else await updateTask(id, patch, me);
+    else { if (cleanKind(old?.kind) === patch.kind) delete patch.kind; await updateTask(id, patch, me); } // only write the type when it changed
   }
 }
 

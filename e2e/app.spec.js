@@ -185,3 +185,22 @@ test('the home-screen icon and manifest follow the chosen colour theme', async (
   expect(peach.bg).not.toBe(aqua.bg);
   expect(peach.apple).not.toBe(aqua.apple);
 });
+
+test('a task can be marked as review, approval or changes requested, and filtered', async ({ page }) => {
+  await signIn(page, 1);
+  await page.goto('/#/project/p1');
+  await page.locator('.trow:visible').first().click();
+  await page.locator('.kind-pick label', { hasText: 'Approval' }).click();
+  await page.waitForTimeout(1500); // autosave
+  await page.click('.drawer [data-action="modal.close"]');
+  await expect(page.locator('.trow .kind-chip.k-approval').first()).toBeVisible();
+  await page.click('[data-action="pd.filter"][data-f="review"]');
+  await expect(page.locator('.trow')).toHaveCount(1);
+});
+
+test('the sticky project header stays hidden until you scroll', async ({ page }) => {
+  await signIn(page, 1);
+  await page.goto('/#/project/p1');
+  await page.waitForTimeout(1200);
+  expect(await page.evaluate(() => Number(getComputedStyle(document.getElementById('pmini')).opacity))).toBe(0);
+});

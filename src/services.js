@@ -62,7 +62,7 @@ export async function addTask(milestoneId, task, actor) {
  * A task that belongs to no project: personal to-dos, or something a supervisor hands to a person.
  * Dates are set directly (no template, no cascade).
  */
-export async function addStandaloneTask({ title, assigneeId, start, due, link = '', note = '' }, actor) {
+export async function addStandaloneTask({ title, assigneeId, start, due, link = '', note = '', kind = '' }, actor) {
   const state = data.getState();
   const startDate = start || today();
   const dueDate = due && due >= startDate ? due : startDate;
@@ -70,7 +70,7 @@ export async function addStandaloneTask({ title, assigneeId, start, due, link = 
   const t = {
     id: newId('t'), projectId: null, milestoneId: null, title, role: assignee?.roleType || null, assigneeId: assigneeId || actor.id,
     workDays: Math.max(workdaysBetween(startDate, dueDate, state.settings.schedule), 1), dependsOn: [], status: 'todo',
-    order: 0, link, note, driveTemplate: '', start: startDate, due: dueDate, baseStart: startDate, baseDue: dueDate, createdBy: actor.id,
+    order: 0, link, note, kind, driveTemplate: '', start: startDate, due: dueDate, baseStart: startDate, baseDue: dueDate, createdBy: actor.id,
   };
   const notifications = t.assigneeId !== actor.id
     ? [{ id: newId('n'), userId: t.assigneeId, type: 'assigned', taskId: t.id, projectId: null, text: `${actor.name} assigned you “${title}”, due ${fmtShort(dueDate)}.`, createdAt: Date.now(), read: false, emailed: false }]

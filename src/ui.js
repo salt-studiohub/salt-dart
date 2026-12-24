@@ -1,6 +1,7 @@
 // Shared UI state and small rendering helpers used by every view.
 
 import { ROLES } from './domain/templates.js';
+import { KINDS, kindOf } from './domain/kinds.js';
 import { isProjectPM, teamOf } from './domain/team.js';
 import { STATUS, isFinished, isOverdue } from './domain/tasks.js';
 import { diffDays, fmtShort, today } from './domain/dates.js';
@@ -59,6 +60,11 @@ export function avatar(user, size = 28) {
   const pic = avatarSrc(user.avatar); // a drawn avatar, if they made one
   if (pic) return `<span class="avatar has-pic" style="--s:${size}px" title="${esc(user.name)}"><img src="${pic}" alt="${esc(user.name)}" draggable="false"></span>`;
   return `<span class="avatar" style="--s:${size}px;background:${colorFor(user.id)}" title="${esc(user.name)}">${esc(initials(user.name))}</span>`;
+}
+
+export function kindChip(task) {
+  const k = kindOf(task);
+  return k ? `<span class="kind-chip k-${k}">${esc(KINDS[k].short || KINDS[k].label)}</span>` : '';
 }
 
 export function roleChip(role) {
