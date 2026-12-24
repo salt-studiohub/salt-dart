@@ -102,7 +102,7 @@ service cloud.firestore {
         || (isActive() && changed().hasOnly(['start', 'due']))
         // the assignee may update their own task, including reporting a blocker or saying they are still working
         || (isActive() && resource.data.assigneeId == myId()
-            && changed().hasOnly(['status', 'completedDate', 'actualStart', 'link', 'note', 'start', 'due', 'blocker', 'snoozeUntil']));
+            && changed().hasOnly(['status', 'completedDate', 'actualStart', 'link', 'note', 'start', 'due', 'blocker', 'snoozeUntil', 'kind']));
       allow delete: if isAdmin() && resource.data.deleted != null;   // soft delete first, purge from Trash
     }
 

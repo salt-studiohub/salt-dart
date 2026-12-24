@@ -1,8 +1,9 @@
-import { actions, avatar, can, changes, esc, inputs, healthPill, progressBar, progressText, roleChip, dueLabel, rerender, ui } from '../ui.js';
+import { actions, avatar, can, changes, esc, inputs, healthPill, progressBar, progressText, roleChip, dueLabel, kindChip, rerender, ui } from '../ui.js';
 import { icon } from '../components/icons.js';
 import { usesModules } from '../domain/projectTypes.js';
 import { healthRules, projectHealth, milestoneProgress } from '../domain/progress.js';
 import { indexById, isBlocked, isFinished, isLive, isOverdue } from '../domain/tasks.js';
+import { isReviewWork } from '../domain/kinds.js';
 import { diffDays, fmtShort, today } from '../domain/dates.js';
 import { addMilestone, addModule, duplicateMilestoneById, removeMilestones, renameMilestone, renameModule, saveProjectTeam } from '../services.js';
 import { hasBlocker } from '../domain/blockers.js';
@@ -19,7 +20,7 @@ export function projectsView({ state, me }) {
   const kinds = ['All', ...new Set(all.map((p) => p.kind || 'Other'))];
   if (!kinds.includes(ui.kindFilter)) ui.kindFilter = 'All';
   // Quiet by default: a status chip only appears when something needs attention.
-  const flag = (h) => (['at-risk', 'behind'].includes(h.status) ? healthPill(h) : h.status === 'complete' ? `<span class="muted small">Complete</span>` : '');
+  const flag = (h) => (['at-risk', 'behind'].includes(h.status) ? healthPill(h) : h.status === 'complete' ? `<span class="muted small">Complete</span>` : h.status === 'not-started' ? `<span class="muted small">Not started</span>` : '');
   const rows = all.filter((p) => ui.kindFilter === 'All' || (p.kind || 'Other') === ui.kindFilter).map((c) => {
     const tasks = state.tasks.filter((x) => x.projectId === c.id && isLive(x));
     const h = projectHealth(tasks, t, healthRules(state.settings));
@@ -34,7 +35,7 @@ export function projectsView({ state, me }) {
     </a>`;
   });
   return `
-  <section class="page narrow-ish">
+  <section class="page narrow-ish wide-list">
     <header class="page-head"><div><h1>Projects</h1><p class="lead">Courses, events, trainings and anything else your team runs.</p></div>
       <a class="btn btn-primary" href="#/new-project">${icon('plus', 16)} New project</a></header>
     ${kinds.length > 2 ? `<div class="filters" role="group" aria-label="Filter by type">${kinds.map((k) => `<button class="filter ${k === ui.kindFilter ? 'on' : ''}" data-action="kind.filter" data-kind="${esc(k)}">${esc(k)}</button>`).join('')}</div>` : ''}
@@ -121,21 +122,22 @@ export function projectView({ state, me, route }) {
     all: () => true,
     mine: (x) => x.assigneeId === me.id && !isFinished(x),
     overdue: (x) => isOverdue(x, t),
+    review: (x) => isReviewWork(x),
     blocked: (x) => !isFinished(x) && (isBlocked(x, byId) || hasBlocker(x)),
   };
   const match = matchers[filterKey];
   const filtering = filterKey !== 'all';
-  const filterBar = `<div class="pfilters" role="group" aria-label="Filter tasks">${[['all', 'All'], ['mine', 'Mine'], ['overdue', 'Overdue'], ['blocked', 'Blocked']].map(([k, l]) => {
+  const filterBar = `<div class="pfilters" role="group" aria-label="Filter tasks">${[['all', 'All'], ['mine', 'Mine'], ['overdue', 'Overdue'], ['blocked', 'Blocked'], ['review', 'Reviews']].map(([k, l]) => {
     const n = k === 'all' ? tasks.length : tasks.filter(matchers[k]).length;
     return `<button type="button" class="${filterKey === k ? 'on' : ''} ${k === 'overdue' && n ? 'is-bad' : ''}" data-action="pd.filter" data-f="${k}" data-p="${project.id}" aria-pressed="${filterKey === k}">${l} <span>${n}</span></button>`;
   }).join('')}</div>`;
 
   const nextUp = open.filter((x) => !isBlocked(x, byId)).sort((a, b) => (a.due || '').localeCompare(b.due || '')).slice(0, 5);
-  const nextHtml = !filtering && nextUp.length ? `<section class="card nextup"><h3>Next up</h3><ul class="plain-list">${nextUp.map((x) => {
+  const nextHtml = !filtering && nextUp.length ? `<section class="card nextup"><h3>Next up${(() => { const late = open.filter((x) => isOverdue(x, t)); if (late.length < 3) return ''; const oldest = Math.max(...late.map((x) => diffDays(t, x.due))); return `<span class="nu-late">${late.length} overdue · oldest ${oldest}d</span>`; })()}</h3><ul class="plain-list">${nextUp.map((x) => {
     const u = state.users.find((p) => p.id === x.assigneeId);
     const ms = mss.find((m) => m.id === x.milestoneId);
     return `<li class="nu-row" data-action="task.open" data-id="${x.id}" tabindex="0" role="button">
-      <span class="nu-main"><b>${esc(x.title)}</b><small>${esc(ms ? (ms.moduleTitle && ms.title.startsWith(ms.moduleTitle) ? ms.title : [ms.moduleTitle, ms.title].filter(Boolean).join(' · ')) : '')}</small></span>
+      <span class="nu-main"><b>${esc(x.title)}${kindChip(x)}</b><small>${esc(ms ? (ms.moduleTitle && ms.title.startsWith(ms.moduleTitle) ? ms.title : [ms.moduleTitle, ms.title].filter(Boolean).join(' · ')) : '')}</small></span>
       <span class="nu-who">${avatar(u, 22)}<span class="small">${esc(u ? shortName(u.name) : 'Unassigned')}</span></span>${dueLabel(x)}</li>`;
   }).join('')}</ul></section>` : '';
 
@@ -146,7 +148,7 @@ export function projectView({ state, me, route }) {
     return `
     <li class="trow s-${x.status} ${blocked ? 'is-blocked' : ''}" data-action="task.open" data-id="${x.id}" tabindex="0" role="button">
       <span class="check ${x.status}" aria-hidden="true">${x.status === 'done' ? icon('check', 14) : x.status === 'inprogress' ? icon('half', 14) : x.status === 'skip' ? icon('minus', 14) : ''}</span>
-      <span class="ttitle">${esc(x.title)}${hasBlocker(x) ? `<small class="waiting-on is-flag">${icon('flag', 12)} Blocked: ${esc(x.blocker.reason)}</small>` : ''}${deps.length ? `<small class="waiting-on">${icon('clock', 12)} Waiting on ${esc(deps[0].title)}${deps.length > 1 ? ` +${deps.length - 1}` : ''}</small>` : ''}</span>
+      <span class="ttitle">${esc(x.title)}${kindChip(x)}${hasBlocker(x) ? `<small class="waiting-on is-flag">${icon('flag', 12)} Blocked: ${esc(x.blocker.reason)}</small>` : ''}${deps.length ? `<small class="waiting-on">${icon('clock', 12)} Waiting on ${esc(deps[0].title)}${deps.length > 1 ? ` +${deps.length - 1}` : ''}</small>` : ''}</span>
       <span class="tassignee">${avatar(u, 24)}<span class="small">${esc(u ? shortName(u.name) : 'Unassigned')}</span></span>
       ${dueLabel(x)}
     </li>`;

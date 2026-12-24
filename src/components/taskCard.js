@@ -1,4 +1,4 @@
-import { avatar, dueLabel, esc, roleChip } from '../ui.js';
+import { avatar, dueLabel, esc, kindChip, roleChip } from '../ui.js';
 import { safeUrl } from '../domain/links.js';
 import { icon } from './icons.js';
 import { blockers, isBlocked } from '../domain/tasks.js';
@@ -43,7 +43,7 @@ export function taskCard(task, ctx) {
           ? `<span class="project-tag">${esc(project.code || project.name)}</span><span class="muted small">${esc(ms?.title)}</span>`
           : `<span class="project-tag solo">${esc(soloLabel(task, ctx))}</span>`}
       </div>
-      <h4>${esc(task.title)}</h4>
+      <h4>${esc(task.title)}${kindChip(task)}</h4>
       ${waiting}
       <div class="tc-meta">${task.role ? roleChip(task.role) : ''} ${dueLabel(task)}
         ${safeUrl(task.link) ? `<a class="link small" href="${esc(safeUrl(task.link))}" target="_blank" rel="noopener" onclick="event.stopPropagation()">Open file ↗</a>` : ''}

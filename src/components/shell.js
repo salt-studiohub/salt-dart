@@ -31,12 +31,12 @@ export function shell({ state, me, route, body, extras }) {
     <div class="top-right">
       <button class="icon-btn" data-action="search.open" title="Search (press /)" aria-label="Search">${icon('search', 20)}</button>
       ${themePicker()}
-      <button class="icon-btn sound" data-action="sound.toggle" title="${ui.sound ? 'Mute sounds' : 'Unmute sounds'}" aria-label="Toggle sound">${icon(ui.sound ? 'bell' : 'bell-off', 20)}</button>
+      <button class="icon-btn sound" data-action="sound.toggle" title="${ui.sound ? 'Mute sounds' : 'Unmute sounds'}" aria-label="Toggle sound">${icon(ui.sound ? 'volume' : 'volume-off', 20)}</button>
       <div class="bell-wrap">
-        <button class="icon-btn bell" data-action="bell.toggle" aria-label="Notifications" aria-expanded="${ui.bellOpen}">${icon('mail', 20)}${unread ? `<span class="badge">${unread}</span>` : ''}</button>
+        <button class="icon-btn bell" data-action="bell.toggle" aria-label="Notifications" aria-expanded="${ui.bellOpen}">${icon('bell', 20)}${unread ? `<span class="badge">${unread}</span>` : ''}</button>
         ${ui.bellOpen ? bellPanel(mine, state, me) : ''}
       </div>
-      <div class="me"><div class="me-wrap"><button class="me-btn" data-action="me.toggle" aria-label="Account menu" aria-expanded="${ui.meOpen}" aria-haspopup="true">${avatar(me, 30)}</button>${ui.meOpen ? mePanel(me) : ''}</div><div class="me-text"><b>${esc(callName(me))}</b><span>${esc(me.roleType)} · ${esc(me.permission)}</span></div>
+      <div class="me"><div class="me-wrap"><button class="me-btn" data-action="me.toggle" aria-label="Account menu" aria-expanded="${ui.meOpen}" aria-haspopup="true">${avatar(me, 30)}</button>${ui.meOpen ? mePanel(me) : ''}</div><div class="me-text"><b>${esc(callName(me))}</b><span>${esc(me.roleType)}${me.permission === 'admin' ? ' · admin' : ''}</span></div>
         <button class="btn btn-ghost small-btn" data-action="signout">Sign out</button></div>
     </div>
   </header>
@@ -56,7 +56,7 @@ function emailNote(me, n) {
 function mePanel(me) {
   return `
   <div class="me-panel" role="menu" aria-label="Account">
-    <div class="mp-who">${avatar(me, 40)}<div><b>${esc(me.name)}</b><span>${esc(me.email)}</span><span>${esc(me.roleType)} · ${esc(me.permission)}</span></div></div>
+    <div class="mp-who">${avatar(me, 40)}<div><b>${esc(me.name)}</b><span>${esc(me.email)}</span><span>${esc(me.roleType)}${me.permission === 'admin' ? ' · admin' : ''}</span></div></div>
     ${updateReady() ? '<button class="btn btn-primary" role="menuitem" data-action="app.update">Update now</button>' : ''}
     <button class="btn btn-ghost" role="menuitem" data-action="avatar.open">Make my avatar</button>
     ${canInstall() ? '<button class="btn btn-ghost" role="menuitem" data-action="app.install">Install app</button>' : ''}
